@@ -40,8 +40,9 @@ object OpenOnConnect {
      * True when a ready connection should move the app from the pre-connection screen to the watch screens.
      */
     fun shouldOpen(session: SessionState, inFront: Boolean, onFirstPage: Boolean, waitingFor: String?): Boolean {
-        val ready = session.phase is SessionPhase.Ready
-        return inFront && onFirstPage && ready
+        val readyPhase = session.phase as? SessionPhase.Ready ?: return false
+        val isActionsOrContent = readyPhase.entryReason == EntryReason.RUN_ACTIONS || readyPhase.entryReason == EntryReason.CONTENT_SELECTOR
+        return inFront && onFirstPage && !isActionsOrContent
     }
 
     fun sameAddress(a: String?, b: String?): Boolean =

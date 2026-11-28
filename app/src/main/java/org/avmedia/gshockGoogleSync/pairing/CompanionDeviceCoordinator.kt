@@ -136,7 +136,7 @@ class CompanionDeviceCoordinator @Inject constructor(
     }
 
     private suspend fun cleanupLocalStorage() {
-        val repositoryAssociations = repository.getAssociations(context)
+        val repositoryAssociations = repository.getAssociations(context).map { it.uppercase() }
         val localAddresses = LocalDataStorage.getDeviceAddresses(context)
         localAddresses.filter { it !in repositoryAssociations }.forEach { address ->
             Timber.i("Cleaning up orphaned local association: $address")

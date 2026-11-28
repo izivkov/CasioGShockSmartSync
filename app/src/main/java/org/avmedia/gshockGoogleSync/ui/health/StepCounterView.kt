@@ -105,9 +105,6 @@ fun StepCounterView(
                     }
                 }
             } else {
-                // ── TODAY section (ABL-100) ──
-                SectionLabel(text = stringResource(id = R.string.today))
-                Spacer(modifier = Modifier.height(8.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

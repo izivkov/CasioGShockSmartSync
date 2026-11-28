@@ -34,7 +34,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.ui.unit.dp
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.theme.GShockSmartSyncTheme
-import org.avmedia.gshockGoogleSync.ui.common.AppButton
+import org.avmedia.gshockGoogleSync.ui.common.ButtonData
+import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
 
 @Composable
@@ -111,18 +112,20 @@ fun HealthScreen() {
                             org.avmedia.gshockGoogleSync.ui.health.history.WorkoutsSection(Modifier.fillMaxWidth())
                         }
 
-                        // Profile button: the ABL-100 profile does not apply to the DW-H5600
-                        if (WatchInfo.model != WatchInfo.WatchModel.DW_H5600) {
-                            AppButton(
-                                text = stringResource(id = R.string.profile),
-                                onClick = { showProfileDialog = true },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                            )
-                        }
-
                         Spacer(modifier = Modifier.height(16.dp))
+                    }
+
+                    // Profile button anchored to the bottom of the screen
+                    if (WatchInfo.model != WatchInfo.WatchModel.DW_H5600) {
+                        ButtonsRow(
+                            buttons = listOf(
+                                ButtonData(
+                                    text = stringResource(id = R.string.profile),
+                                    onClick = { showProfileDialog = true }
+                                )
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
 
