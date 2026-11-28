@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.avmedia.gshockapi.ble.GetSetMode
 import timber.log.Timber
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * What the watch said about notification texts: the last command of the notification manager (`0x3D`, from the watch) and the
@@ -112,7 +113,7 @@ object NotificationSender {
                 Timber.w("Notification text: chunk ${i + 1} of ${pieces.size} failed, the rest is dropped")
                 return Outcome.WRITE_FAILED
             }
-            if (i < pieces.size - 1) delay(spacingMs)
+            if (i < pieces.size - 1) delay(spacingMs.milliseconds)
         }
         return Outcome.SENT
     }

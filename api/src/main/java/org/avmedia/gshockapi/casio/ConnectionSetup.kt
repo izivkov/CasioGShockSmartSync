@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.avmedia.gshockapi.utils.Utils
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The cheap, proven part of the per-connection setup the DW-H5600 family expects:
@@ -123,8 +124,8 @@ object ConnectionSetup {
     suspend fun awaitWatchSetup(timeoutMs: Long = watchSetupWaitMs): Boolean {
         awaitIdle()
         if (watchSetupDone) return true
-        return kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
-            while (!watchSetupDone) kotlinx.coroutines.delay(100)
+        return kotlinx.coroutines.withTimeoutOrNull(timeoutMs.milliseconds) {
+            while (!watchSetupDone) kotlinx.coroutines.delay(100.milliseconds)
             true
         } ?: false
     }
