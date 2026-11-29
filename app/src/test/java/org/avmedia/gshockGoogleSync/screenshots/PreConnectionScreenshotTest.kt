@@ -5,28 +5,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.avmedia.gshockGoogleSync.ui.others.PairedDeviceList
 import org.avmedia.gshockGoogleSync.ui.others.PreConnectionViewModel.DeviceItem
-import org.avmedia.gshockGoogleSync.ui.others.WatchCards
 import org.junit.Test
 
-/**
- * The watch list cards: a connected watch, a waiting one (Keep connected on, not here now), a not connected one, and
- * a tapped watch the list waits for; the Watch options sheet with Keep connected on and off.
- */
+/** The watch list of the pre-connection screen: names, the red arrow on the last connected watch, the switch of an always-connected watch. */
 class PreConnectionScreenshotTest : ScreenshotTest() {
-    private val h5600 = DeviceItem("GBX-H5600", "AA:BB:CC:DD:EE:01", isLastUsed = true, isAlwaysConnected = true)
-    private val dw = DeviceItem("DW-H5600", "AA:BB:CC:DD:EE:03", isLastUsed = false, isAlwaysConnected = true)
-    private val gw = DeviceItem("GW-B5600", "AA:BB:CC:DD:EE:02", isLastUsed = false)
+    private val ga = DeviceItem("GA-B2100", "AA:BB:CC:DD:EE:01", isLastUsed = true)
+    private val gw = DeviceItem("GW-B5600", "AA:BB:CC:DD:EE:02")
+    private fun dw(allow: Boolean) = DeviceItem("DW-H5600", "AA:BB:CC:DD:EE:03", isLastUsed = false, isAlwaysConnected = true, allowConnection = allow)
 
-    // The list is half the screen wide on the first page.
+    // The list is half the screen wide.
     @Composable
-    private fun Cards(waiting: String? = null) =
-        WatchCards(listOf(h5600, dw, gw), waiting, onSelect = {}, onCancelWaiting = {}, modifier = Modifier.width(206.dp).padding(4.dp))
+    private fun List(allow: Boolean) =
+        PairedDeviceList(listOf(ga, gw, dw(allow)), onDisassociate = {}, onAllowConnection = { _, _ -> }, modifier = Modifier.width(206.dp).padding(4.dp))
 
-    @Test fun connectedLight() = snap("watch_list_cards_connected", false) { Cards(h5600.address) }
-    @Test fun connectedDark() = snap("watch_list_cards_connected", true) { Cards(h5600.address) }
-    @Test fun waitingLight() = snap("watch_list_cards_waiting", false) { Cards(h5600.address) }
-    @Test fun waitingDark() = snap("watch_list_cards_waiting", true) { Cards(h5600.address) }
-    @Test fun tappedLight() = snap("watch_list_cards_tapped", false) { Cards(waiting = gw.address) }
-    @Test fun tappedDark() = snap("watch_list_cards_tapped", true) { Cards(waiting = gw.address) }
+    @Test fun switchOnLight() = snap("watch_list_simple_switch_on", false) { List(true) }
+    @Test fun switchOnDark() = snap("watch_list_simple_switch_on", true) { List(true) }
+    @Test fun switchOffLight() = snap("watch_list_simple_switch_off", false) { List(false) }
+    @Test fun switchOffDark() = snap("watch_list_simple_switch_off", true) { List(false) }
 }

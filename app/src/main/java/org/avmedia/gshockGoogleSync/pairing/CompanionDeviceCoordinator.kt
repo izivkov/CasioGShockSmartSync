@@ -16,7 +16,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
-import org.avmedia.gshockGoogleSync.session.OpenOnConnect
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
 import org.avmedia.gshockapi.EventAction
 import org.avmedia.gshockapi.ProgressEvents
@@ -50,9 +49,8 @@ class CompanionDeviceCoordinator @Inject constructor(
                         if (!org.avmedia.gshockGoogleSync.session.WatchList.admits(normalizedAddress)) {
                             // The watch list is open for a pairing or another watch: this one waits.
                             Timber.i("Watch list open: $normalizedAddress does not connect now")
-                        } else if (isAlwaysConnected && !org.avmedia.gshockGoogleSync.session.AlwaysConnectedAllow.isEnabled(normalizedAddress) &&
-                            !OpenOnConnect.sameAddress(OpenOnConnect.waiting.value, normalizedAddress)) {
-                            // Always-connected watch requires switch ON or manual tap
+                        } else if (isAlwaysConnected && !org.avmedia.gshockGoogleSync.session.AlwaysConnectedAllow.isEnabled(normalizedAddress)) {
+                            // An always-connected watch connects only while its switch in the watch list is on
                             Timber.i("Ignoring DeviceAppeared for always-connected watch $normalizedAddress ($name): connection switch is OFF")
                         } else {
                             coordinatorScope.launch { connectWithRetries(normalizedAddress, background = false) }

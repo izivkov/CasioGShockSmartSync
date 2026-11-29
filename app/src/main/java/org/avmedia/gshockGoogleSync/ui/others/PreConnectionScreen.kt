@@ -67,7 +67,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.avmedia.gshockGoogleSync.session.OpenOnConnect
 import org.avmedia.gshockGoogleSync.session.WatchList
 import org.avmedia.gshockGoogleSync.session.WatchSwitch
 import androidx.compose.runtime.setValue
@@ -105,8 +104,6 @@ fun PreConnectionScreen(
     val triggerPairing by ptrConnectionViewModel.triggerPairing.collectAsState()
     val pairedDevices by ptrConnectionViewModel.pairedDevices.collectAsState()
     val showPreparing by ptrConnectionViewModel.showPreparing.collectAsState()
-    val waitingAddress by ptrConnectionViewModel.waitingAddress.collectAsState()
-    var optionsFor by remember { mutableStateOf<PreConnectionViewModel.DeviceItem?>(null) }
     val pluginsVm: org.avmedia.gshockGoogleSync.plugins.PluginsViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
 
     val timeoutJob = remember { mutableStateOf<Job?>(null) }
@@ -261,25 +258,14 @@ fun PreConnectionScreen(
                                     .fillMaxWidth(0.5f)
                                     .fillMaxHeight(1f - GUIDELINE_LIST_TOP)
                         ) {
-                            WatchCards(
+                            PairedDeviceList(
                                 devices = pairedDevices,
-                                waitingAddress = waitingAddress,
-                                onSelect = { device ->
-                                    ptrConnectionViewModel.setDevice(
-                                        Utils.sanitizeMacAddress(device.address),
-                                        device.name
-                                    )
-                                    when {
-                                        // From the connected screens: let the connected watch go, connect this one.
-                                        watchSwitch != null -> {
-                                            watchSwitch.choose(Utils.sanitizeMacAddress(device.address))
-                                            ptrConnectionViewModel.showWaiting(device.address)
-                                        }
-                                        else -> ptrConnectionViewModel.openWhenConnected(device.address)
-                                    }
+                                onDisassociate = { device ->
+                                    ptrConnectionViewModel.disassociate(context, device.address)
                                 },
-                                onCancelWaiting = { ptrConnectionViewModel.cancelWaiting() },
-                                onToggleAllowConnection = { device, enabled -> ptrConnectionViewModel.toggleAllowConnection(device.address, enabled) },
+                                onAllowConnection = { device, allow ->
+                                    ptrConnectionViewModel.toggleAllowConnection(device.address, allow)
+                                },
                                 modifier = Modifier
                                     .padding(4.dp)
                                     .fillMaxWidth()

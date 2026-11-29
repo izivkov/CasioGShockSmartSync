@@ -259,4 +259,7 @@
     <string name="loading_lifelog_short">Loading LifeLog</string>
     <string name="updating">Updating...</string>
     <string name="navigate_up">Navigate up</string>
+    <string name="allow_connection_info">Turn this on to allow the watch to connect. The switch turns off again after one connection, because this watch tries to connect all the time. To connect, choose Connect from the watch menu. Some watches connect automatically once the switch is on, and that can take a while.</string>
+    <string name="last_connected_watch">Last connected watch</string>
+    <string name="remove_watch">Remove watch</string>
 </resources>
