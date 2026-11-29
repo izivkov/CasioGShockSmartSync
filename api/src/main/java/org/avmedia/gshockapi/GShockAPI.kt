@@ -94,6 +94,7 @@ class GShockAPI(private val context: Context) : IGShockAPI {
         Connection.init(context)
         val connectedStatus = WaitForConnectionIO.request(context, deviceId)
         if (connectedStatus == "OK") {
+            Timber.i("=====> WaitForConnection return OK")
             init()
         }
     }

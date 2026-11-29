@@ -158,7 +158,7 @@ private class GShockManagerImpl(
                         org.avmedia.gshockapi.casio.WatchLink.onNotification(char.uuid, hexData)
                         org.avmedia.gshockapi.casio.WatchLink.withSource(char.uuid) { dataReceivedCallback?.dataReceived(hexData) }
 
-                        // dataReceivedCallback?.dataReceived(hexData)
+                        Timber.i("=======> registered notification for ${char.uuid}")
                     }
                     enableNotifications(char)
                         .fail { _, status ->
@@ -309,7 +309,7 @@ private class GShockManagerImpl(
                 ConnectionObserver.REASON_TIMEOUT,
                 ConnectionObserver.REASON_LINK_LOSS,
                 ConnectionObserver.REASON_UNKNOWN,
-                -> {
+                    -> {
                     Timber.d("Standard disconnection: $reason")
                 }
             }
