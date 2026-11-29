@@ -1,4 +1,5 @@
 import org.avmedia.gshockapi.utils.Utils
+import timber.log.Timber
 import java.util.Locale
 
 // ============================================================================
@@ -66,7 +67,10 @@ object CachedIO {
                 gatedCompute(key, compute).also { value -> put(key, value) }
 
             else ->
+            {
+                Timber.i("---> Cache ht for ${key.uppercase()} is ${state.cache[key.uppercase()]}")
                 state.cache[key.uppercase()]?.let { it as T } ?: gatedCompute(key, compute).also { value -> put(key, value) }
+            }
         }
 
     /** A read from the watch never goes out while a transfer runs (else `0x11` goes out every 4 to 5 s during a workout read). */
