@@ -13,7 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.avmedia.gshockGoogleSync.BuildConfig
-import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
+import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.history.HistoryDb
 import org.avmedia.gshockGoogleSync.history.HistoryMapper
 import org.avmedia.gshockGoogleSync.history.WorkoutStore
@@ -22,7 +22,6 @@ import org.avmedia.gshockGoogleSync.log.LogSource
 import org.avmedia.gshockGoogleSync.session.ConnectionCause
 import org.avmedia.gshockGoogleSync.session.SessionManager
 import org.avmedia.gshockGoogleSync.session.SessionPhase
-import org.avmedia.gshockGoogleSync.session.WatchModelOverride
 import org.avmedia.gshockGoogleSync.ui.common.IWatchFeatureManager
 import org.avmedia.gshockGoogleSync.ui.health.H5600Session
 import org.avmedia.gshockGoogleSync.ui.time.HomeSnapshotStore

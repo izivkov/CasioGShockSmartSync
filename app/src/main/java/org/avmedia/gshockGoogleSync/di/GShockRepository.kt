@@ -1,4 +1,4 @@
-package org.avmedia.gshockGoogleSync.data.repository
+package org.avmedia.gshockGoogleSync.di
 
 import org.avmedia.gshockapi.GShockAPI
 import org.avmedia.gshockapi.IGShockAPI

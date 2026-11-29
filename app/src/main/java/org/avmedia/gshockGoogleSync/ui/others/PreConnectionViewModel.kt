@@ -1,8 +1,6 @@
 package org.avmedia.gshockGoogleSync.ui.others
 
-import kotlinx.coroutines.delay
 import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothDevice
 import android.content.Context
@@ -21,7 +19,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.avmedia.gshockGoogleSync.R
-import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
+import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.pairing.CompanionDeviceCoordinator
 import org.avmedia.gshockGoogleSync.session.SessionManager
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
@@ -54,7 +52,7 @@ constructor(
     data class DeviceItem(
         val name: String,
         val address: String,
-        val isLastUsed: Boolean,
+        val isLastUsed: Boolean = false,
         val isAlwaysConnected: Boolean = false,
         val allowConnection: Boolean = false,
     )

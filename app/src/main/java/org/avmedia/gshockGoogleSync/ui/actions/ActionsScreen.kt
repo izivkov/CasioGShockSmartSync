@@ -9,8 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -18,8 +16,6 @@ import androidx.compose.ui.unit.dp
 import org.avmedia.gshockGoogleSync.ActionContainer
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.theme.GShockSmartSyncTheme
-import org.avmedia.gshockGoogleSync.ui.common.ButtonData
-import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.ItemList
 import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
 import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
@@ -31,8 +27,6 @@ fun ActionsScreen(
     actionsViewModel: ActionsViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(),
     pluginRows: @Composable () -> Unit = { org.avmedia.gshockGoogleSync.plugins.PluginActionRows(onOpenPluginSetup) },
 ) {
-    val isModified by actionsViewModel.isModified.collectAsState()
-
     GShockSmartSyncTheme {
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -42,20 +36,9 @@ fun ActionsScreen(
                 )
 
                 ActionsContent(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxSize(),
                     actionsViewModel = actionsViewModel,
                     pluginRows = pluginRows,
-                )
-
-                ButtonsRow(
-                    buttons = listOf(
-                        ButtonData(
-                            text = stringResource(id = R.string.save),
-                            onClick = actionsViewModel::save,
-                            enabled = isModified
-                        )
-                    ),
-                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -72,7 +55,6 @@ private fun ActionsContent(
         modifier =
             modifier
                 .verticalScroll(rememberScrollState())
-                // Room under the last row: scrolled to the end, nothing sits against or behind the Save bar.
                 .padding(bottom = 16.dp)
                 .fillMaxWidth()
     ) { ItemList(items = createActionItems(actionsViewModel, pluginRows)) }

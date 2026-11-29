@@ -2,7 +2,7 @@ package org.avmedia.gshockGoogleSync.ui.actions
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
+import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.scratchpad.TimeSettingsStorage
 import org.avmedia.gshockGoogleSync.ui.time.SolarTimeHelper
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage

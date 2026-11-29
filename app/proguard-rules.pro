@@ -15,7 +15,7 @@
 -keep class org.avmedia.gshockGoogleSync.ui.others.PreConnectionViewModel { *; }
 -keep class org.avmedia.gshockGoogleSync.ui.common.WatchFeatureManager { *; }
 -keep class org.avmedia.gshockGoogleSync.ui.actions.PhoneFinder { *; }
--keep class org.avmedia.gshockGoogleSync.data.repository.GShockRepository { *; }
+-keep class org.avmedia.gshockGoogleSync.di.GShockRepository { *; }
 -keep class org.avmedia.gshockGoogleSync.utils.Utils { *; }
 -keep class org.avmedia.gshockGoogleSync.utils.Utils$* { *; }
 

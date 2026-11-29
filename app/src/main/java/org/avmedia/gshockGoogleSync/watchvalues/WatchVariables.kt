@@ -8,7 +8,7 @@ import java.util.Date
 import java.util.TimeZone
 import org.avmedia.gshockGoogleSync.session.WatchModelOverride
 import org.avmedia.gshockGoogleSync.BuildConfig
-import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
+import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockapi.IGShockAPI
 import org.avmedia.gshockapi.model.StepCounterData
 import org.avmedia.gshockGoogleSync.history.WorkoutRow

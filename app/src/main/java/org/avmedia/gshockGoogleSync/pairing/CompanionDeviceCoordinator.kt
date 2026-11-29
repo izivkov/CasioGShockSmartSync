@@ -1,7 +1,6 @@
 package org.avmedia.gshockGoogleSync.pairing
 
 import org.avmedia.gshockGoogleSync.session.BackgroundConnection
-import kotlinx.coroutines.isActive
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -15,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
+import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
 import org.avmedia.gshockapi.EventAction
 import org.avmedia.gshockapi.ProgressEvents

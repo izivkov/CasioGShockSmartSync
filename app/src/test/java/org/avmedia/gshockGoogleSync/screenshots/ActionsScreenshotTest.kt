@@ -7,7 +7,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.avmedia.gshockGoogleSync.ActionContainer
 import org.avmedia.gshockGoogleSync.ui.actions.ActionsScreen
 import org.avmedia.gshockGoogleSync.ui.actions.ActionsViewModel
@@ -18,12 +17,11 @@ import org.robolectric.annotation.Config
 
 /**
  * Actions screen: all off; all on with the Home Assistant row's second line ("Watch button: ..."); the bottom of the
- * list scrolled above the Save bar; not set up; and the button-action picker.
+ * list; not set up; and the button-action picker.
  */
 class ActionsScreenshotTest : ScreenshotTest() {
 
     private fun viewModel(allOn: Boolean): ActionsViewModel = mockk(relaxed = true) {
-        every { isModified } returns MutableStateFlow(allOn)
         every { isEnabled<ActionContainer.Action>(any()) } returns allOn
         every { cameraOrientation() } returns ActionContainer.CameraOrientation.BACK
         every { phoneNumber() } returns "555-123-4567"
