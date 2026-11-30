@@ -25,7 +25,8 @@ import javax.inject.Singleton
 @Singleton
 class CompanionDeviceCoordinator @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val repository: GShockRepository
+    private val repository: GShockRepository,
+    private val backgroundHealthRead: org.avmedia.gshockGoogleSync.session.BackgroundHealthRead
 ) {
     private val coordinatorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var activeScanAddresses: Set<String>? = null
@@ -49,8 +50,14 @@ class CompanionDeviceCoordinator @Inject constructor(
                             // The watch list is open for a pairing or another watch: this one waits.
                             Timber.i("Watch list open: $normalizedAddress does not connect now")
                         } else if (isAlwaysConnected && !org.avmedia.gshockGoogleSync.session.AlwaysConnectedAllow.isEnabled(normalizedAddress)) {
-                            // An always-connected watch connects only while its switch in the watch list is on
-                            Timber.i("Ignoring DeviceAppeared for always-connected watch $normalizedAddress ($name): connection switch is OFF")
+                            // Its switch is off: it connects only for a background read of its health data, when no watch has been
+                            // connected for ten minutes (the app is not in use).
+                            if (backgroundHealthRead.mayStart(normalizedAddress, name)) {
+                                Timber.i("Background health read of $normalizedAddress ($name)")
+                                coordinatorScope.launch { connectWithRetries(normalizedAddress, background = true) }
+                            } else {
+                                Timber.i("Ignoring DeviceAppeared for always-connected watch $normalizedAddress ($name): switch OFF, no background read due")
+                            }
                         } else {
                             coordinatorScope.launch { connectWithRetries(normalizedAddress, background = false) }
                         }
@@ -82,6 +89,7 @@ class CompanionDeviceCoordinator @Inject constructor(
             attemptConnection(normalizedAddress, background)
         } finally {
             connecting.remove(normalizedAddress)
+            if (background) BackgroundConnection.active = false
         }
     }
 
@@ -95,7 +103,10 @@ class CompanionDeviceCoordinator @Inject constructor(
             return
         }
 
-        if (background) BackgroundConnection.active = true
+        if (background) {
+            BackgroundConnection.active = true
+            backgroundHealthRead.noteAttempt()
+        }
 
         // Like the official app: while the watch is advertising, retry quickly. A refused
         // attempt fails within about 0.1 s, so a short interval is enough.
@@ -110,6 +121,15 @@ class CompanionDeviceCoordinator @Inject constructor(
             try {
                 Timber.i("$normalizedAddress connection attempt $attempt")
                 repository.waitForConnection(normalizedAddress)
+                if (background) {
+                    // A background read: it reads the LifeLog and lets the watch go. It is not the watch the screen shows.
+                    try {
+                        backgroundHealthRead.readAndDisconnect(normalizedAddress)
+                    } finally {
+                        BackgroundConnection.active = false
+                    }
+                    return
+                }
                 // The watch that just connected is the one the screen shows after it disconnects.
                 LocalDataStorage.put(context, "LastDeviceName", org.avmedia.gshockapi.WatchInfo.name)
                 // The keep-alive holds the watch; LifeLog is read on-demand on the Health Screen.

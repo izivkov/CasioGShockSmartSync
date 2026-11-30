@@ -134,6 +134,17 @@ class Session(
         }
     }
 
+    /**
+     * The person took over a background read (turned the watch's connection on): the session is theirs, with the screens a
+     * normal connection has.
+     */
+    fun promoteToUser() {
+        updateIfActive {
+            if (it.phase is SessionPhase.Ready) it.copy(phase = SessionPhase.Ready(EntryReason.NORMAL), cause = ConnectionCause.USER)
+            else it
+        }
+    }
+
     /** The watch asked the app to run its actions ("RunActions"). Only meaningful while Ready. */
     fun beginRunActions() {
         updateIfActive {

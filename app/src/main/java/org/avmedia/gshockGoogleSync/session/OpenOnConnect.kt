@@ -41,6 +41,7 @@ object OpenOnConnect {
      */
     fun shouldOpen(session: SessionState, inFront: Boolean, onFirstPage: Boolean, waitingFor: String?): Boolean {
         val readyPhase = session.phase as? SessionPhase.Ready ?: return false
+        if (session.cause == ConnectionCause.BACKGROUND_READ) return false
         val isActionsOrContent = readyPhase.entryReason == EntryReason.RUN_ACTIONS || readyPhase.entryReason == EntryReason.CONTENT_SELECTOR
         return inFront && onFirstPage && !isActionsOrContent
     }

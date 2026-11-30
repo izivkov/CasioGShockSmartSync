@@ -22,7 +22,7 @@ It offers a faster, privacy-focused, and more powerful alternative to the offici
 - **History on your phone**: week and month charts of steps, heart rate and sleep, a detail view for each day, and CSV or JSON export.
 - **Sleep** for each night: sleep score, Nightly Recharge status, time asleep, deep, light, REM and awake time.
 - **Workouts** with laps and samples (heart rate, altitude, cadence, and GPS when the watch recorded it), also exportable.
-- **Background health read** on a schedule you choose (5, 15, 30 or 60 minutes, or off) while the watch stays connected.
+- **Background health read**: when the watch advertises and its switch in the watch list is off, the app connects by itself, reads the LifeLog and lets the watch go, at most every 10 minutes and only when you have not been using the app.
 - **Watch settings** for the DW-H5600 family: watch face, health settings (units, heart rate measurement, bedtime, night window, step goal), activity list, notification sounds and tide data.
 
 Details: [DW-H5600 Health Data](#dw-h5600-health-data).
@@ -121,8 +121,12 @@ Some workout values (distance, pace, speed and cadence) are not fully decoded ye
 
 ### Reading the data
 
-- **From the Health screen**, when you open it.
-- **In the background**, at the interval set in Settings under **Background health read**: 5, 15, 30 or 60 minutes, or **Off**. It only runs while the watch stays connected. The default is 15 minutes.
+The LifeLog is slow to transfer, so the app reads it **in the background only**. The Health screen does not read the watch: it shows what was read last.
+
+- **When:** the DW-H5600 keeps advertising, and its switch in the watch list is **off**. The app connects, reads the LifeLog, stores it and lets the watch go.
+- **Not in your way:** it reads only if no watch has been connected, or has tried to connect, for the last 10 minutes. A read counts as a connection, so the next one is at least 10 minutes later, however long the watch keeps advertising.
+- **On screen:** a background read stays on the pre-connection screen and does not move the red arrow in the watch list.
+- **Switch on:** turn the switch on for normal use. If you do it while a background read is running, the read stops and the connection becomes yours.
 - **Through plugins** such as Home Assistant and Health Connect, which receive each read (see [Plugins](#plugins)).
 
 ### Watch settings for the DW-H5600 family

@@ -39,8 +39,6 @@ private val STEP_POLL_INTERVAL = 5.minutes
 private val STEP_FETCH_TIMEOUT = 8.seconds
 // A DW-H5600 LifeLog transfer takes 30 to 100 seconds, so it needs a longer timeout and a
 // slower poll than the ABL-100 step read.
-private val LIFELOG_FETCH_TIMEOUT = 3.minutes
-private val LIFELOG_POLL_INTERVAL = 15.minutes
 // The DW-H5600 does not use the ABL-100 exercise profile. These average values stand in until
 // the watch's own profile is decoded. The step goal comes from the watch, not from this profile.
 private val H5600_AVERAGE_PROFILE = ExerciseProfile(stepGoal = 8000, height = 170, weight = 70)
@@ -265,17 +263,8 @@ class HealthViewModel @Inject constructor(
     private suspend fun fetchStepCounter(force: Boolean): StepCounterData {
         if (WatchInfo.hasStepCounterMock) return generateMockStepData()
         if (!isDwH5600()) return readSteps(force)
-        // DW-H5600: what this connection has read is shown as it is; only a forced read (the first open) goes to the watch.
-        if (!force) H5600Session.data?.let { return it }
-        // One transfer at a time, shared with the plugins' reads.
-        if (!H5600Session.inFlight.compareAndSet(false, true)) {
-            return H5600Session.data ?: StepCounterData.unavailable()
-        }
-        try {
-            return api.getStepCount().let { if (it.h5600 != null) H5600Session.store(it) else it }
-        } finally {
-            H5600Session.inFlight.set(false)
-        }
+        // DW-H5600: the LifeLog is read in the background only (BackgroundHealthRead); nothing here goes to the watch.
+        return H5600Session.data ?: StepCounterData.unavailable()
     }
 
     /**
@@ -295,22 +284,20 @@ class HealthViewModel @Inject constructor(
     }
 
     /**
-     * The screen opened: the DW-H5600 shows what this connection has read already, with no loading and no watch transfer;
-     * the first open of a connection, and the other watches, read the latest data (the LifeLog, the steps of the ABL-100).
+     * The screen opened. The DW-H5600 never reads the watch here: its LifeLog is read in the background
+     * ([org.avmedia.gshockGoogleSync.session.BackgroundHealthRead]), and the screen shows what is stored (set on creation)
+     * and what this connection has already got. The other watches read their steps.
      */
     private fun onOpened() {
         val supported = WatchInfo.hasStepCounter && watchFeatureManager.isFeatureSupported(FEATURE_STEP_COUNTER)
         if (!supported) return
         if (isDwH5600()) {
-            H5600Session.data?.let {
-                showSessionData(it)
-                return
-            }
-        } else {
-            // The steps of this connection are shown at once; the read below (not within a minute of the last) refreshes them.
-            StepSession.data?.let { cached ->
-                _state.update { current -> current.copy(stepCounterData = cached).withStepMetrics(cached).withWatchGoal(cached) }
-            }
+            H5600Session.data?.let { showSessionData(it) }
+            return
+        }
+        // The steps of this connection are shown at once; the read below (not within a minute of the last) refreshes them.
+        StepSession.data?.let { cached ->
+            _state.update { current -> current.copy(stepCounterData = cached).withStepMetrics(cached).withWatchGoal(cached) }
         }
         if (HealthOpenRead.shared.tryStart()) requestStepRefresh(force = true) else refreshState()
     }
@@ -330,6 +317,11 @@ class HealthViewModel @Inject constructor(
 
     private fun requestStepRefresh(force: Boolean = false) {
         Timber.i("Health: step refresh requested (running=${stepFetchJob?.isActive == true}, dwH5600=${isDwH5600()})")
+        if (isDwH5600()) {
+            // No transfer from here: the LifeLog comes in the background. Show what is in hand.
+            H5600Session.data?.let { showSessionData(it) }
+            return
+        }
         if (stepFetchJob?.isActive == true) {
             stepFetchPending = true
             return
@@ -339,11 +331,8 @@ class HealthViewModel @Inject constructor(
             do {
                 stepFetchPending = false
                 runCatching {
-                    val timeout = if (isDwH5600()) LIFELOG_FETCH_TIMEOUT else STEP_FETCH_TIMEOUT
-                    val needsWatch = isDwH5600() && (force || H5600Session.data == null)
-                    if (needsWatch) _state.update { it.copy(lifeLogLoading = true) }
-                    Timber.i("Health: fetching step data (timeout=$timeout, fromWatch=$needsWatch)")
-                    val stepData = withTimeoutOrNull(timeout) { fetchStepCounter(force) }
+                    Timber.i("Health: fetching step data (timeout=$STEP_FETCH_TIMEOUT)")
+                    val stepData = withTimeoutOrNull(STEP_FETCH_TIMEOUT) { fetchStepCounter(force) }
                     if (stepData == null) {
                         Timber.w("Health: step fetch returned nothing (timed out or cancelled)")
                         AppLog.failure(LogSource.Health, "LifeLog step fetch returned nothing (timed out or cancelled)")
@@ -381,9 +370,11 @@ class HealthViewModel @Inject constructor(
 
     private fun startStepCounterPolling() {
         stepPollJob?.cancel()
+        // The DW-H5600 does not poll: its LifeLog arrives in the background.
+        if (isDwH5600()) return
         stepPollJob = viewModelScope.launch {
             while (isActive) {
-                delay(if (isDwH5600()) LIFELOG_POLL_INTERVAL else STEP_POLL_INTERVAL)
+                delay(STEP_POLL_INTERVAL)
                 if (watchFeatureManager.isFeatureSupported(FEATURE_STEP_COUNTER)) {
                     requestStepRefresh(force = !isDwH5600())
                 }

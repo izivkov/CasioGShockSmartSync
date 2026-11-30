@@ -1,0 +1,134 @@
+package org.avmedia.gshockGoogleSync.session
+
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.avmedia.gshockGoogleSync.di.GShockRepository
+import org.avmedia.gshockGoogleSync.log.AppLog
+import org.avmedia.gshockGoogleSync.log.LogSource
+import org.avmedia.gshockGoogleSync.ui.health.H5600Session
+import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
+import timber.log.Timber
+
+/**
+ * Reads the LifeLog of a DW-H5600 in the background: the watch advertises, its switch in the watch list is off, and nothing
+ * has been connected for ten minutes ([BackgroundReadPolicy]). The app connects, reads, stores (the history and the plugins
+ * get the result) and lets the watch go. The Health screen never reads: it shows what is stored.
+ *
+ * The connection is marked [BackgroundConnection], so it stays on the pre-connection screen and is not remembered as the
+ * last connected watch. If the person turns the watch's switch on meanwhile, the read stops and the connection is theirs.
+ */
+@Singleton
+class BackgroundHealthRead @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val repository: GShockRepository,
+    private val sessionManager: SessionManager,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val policy = BackgroundReadPolicy(PrefsActivityStore(context))
+
+    init {
+        // A connection of any watch, at its start and at its end, is activity.
+        scope.launch {
+            sessionManager.sessionState.map { it.phase }.distinctUntilChanged().collect { phase ->
+                if (phase !is SessionPhase.Disconnected) policy.touch()
+            }
+        }
+    }
+
+    /** True when a background read of [address] ([name] is its Bluetooth name) may start now. */
+    fun mayStart(address: String, name: String): Boolean =
+        policy.mayStart(
+            isH5600Family = WatchModelOverride.isH5600Family(name),
+            switchOn = AlwaysConnectedAllow.isEnabled(address),
+            sessionActive = sessionManager.activeSession != null,
+            busy = H5600Session.inFlight.get(),
+        )
+
+    /** A background attempt starts: it counts as activity, so a watch that cannot be reached is not tried every advertisement. */
+    fun noteAttempt() = policy.touch()
+
+    /**
+     * The watch is connected: waits until it is ready, reads the LifeLog, stores it and disconnects. Never throws (a failure is
+     * logged). When the person allows the connection meanwhile, the read is cancelled and the session is handed over instead.
+     */
+    suspend fun readAndDisconnect(address: String) {
+        var handedOver = false
+        try {
+            val ready = withTimeoutOrNull(READY_TIMEOUT_MS) { sessionManager.sessionState.first { it.phase is SessionPhase.Ready } }
+            if (ready == null) {
+                AppLog.failure(LogSource.Health, "Background read: the watch was not ready in time")
+                return
+            }
+            handedOver = untilAllowed(address) { readLifeLog() }
+            if (handedOver) {
+                Timber.i("Background read of $address: the person allowed the connection, the session is theirs now")
+                sessionManager.activeSession?.promoteToUser()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.failure(LogSource.Health, "Background read failed", error)
+        } finally {
+            if (!handedOver) runCatching { repository.disconnect() }
+        }
+    }
+
+    private suspend fun readLifeLog() {
+        // One transfer at a time, shared with the plugins' reads.
+        if (!H5600Session.inFlight.compareAndSet(false, true)) return
+        try {
+            val data = withTimeoutOrNull(READ_TIMEOUT_MS) { repository.getStepCount() }
+            when {
+                data == null -> AppLog.failure(LogSource.Health, "Background read: the LifeLog did not arrive in time")
+                data.h5600 == null -> AppLog.failure(LogSource.Health, "Background read: the answer had no LifeLog")
+                else -> {
+                    H5600Session.store(data)
+                    AppLog.log(LogSource.Health, "Background read: LifeLog stored (steps=${data.currentDaySteps})")
+                }
+            }
+        } finally {
+            H5600Session.inFlight.set(false)
+        }
+    }
+
+    /** Runs [block] until the person allows the connection of [address]; then it is cancelled and true is returned. */
+    private suspend fun untilAllowed(address: String, block: suspend () -> Unit): Boolean {
+        var allowed = false
+        coroutineScope {
+            val work = launch { block() }
+            val watcher = launch {
+                AlwaysConnectedAllow.enabledAddresses.first { addresses -> addresses.any { it.equals(address, ignoreCase = true) } }
+                allowed = true
+                work.cancel()
+            }
+            work.invokeOnCompletion { watcher.cancel() }
+        }
+        return allowed
+    }
+
+    private class PrefsActivityStore(private val context: Context) : ActivityStore {
+        override var lastMs: Long
+            get() = LocalDataStorage.get(context, KEY_LAST_ACTIVITY)?.toLongOrNull() ?: 0L
+            set(value) = LocalDataStorage.put(context, KEY_LAST_ACTIVITY, value.toString())
+    }
+
+    companion object {
+        private const val KEY_LAST_ACTIVITY = "LastWatchActivityMs"
+        private const val READY_TIMEOUT_MS = 30_000L
+
+        /** The LifeLog transfer is slow; it may take minutes. */
+        private const val READ_TIMEOUT_MS = 3 * 60_000L
+    }
+}

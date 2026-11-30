@@ -93,7 +93,7 @@ constructor(
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { name ->
-                    if (name.isNotBlank()) _watchName.value = name
+                    if (name.isNotBlank() && !org.avmedia.gshockGoogleSync.session.BackgroundConnection.active) _watchName.value = name
                 }
         }
         viewModelScope.launch {
@@ -102,7 +102,8 @@ constructor(
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { address ->
-                    if (address.isNotBlank()) {
+                    // A background read does not move the red arrow: the last connected watch is the one the person used.
+                    if (address.isNotBlank() && !org.avmedia.gshockGoogleSync.session.BackgroundConnection.active) {
                         LocalDataStorage.put(appContext, KEY_LAST_DEVICE_ADDRESS, address)
                         loadPairedDevices()
                     }

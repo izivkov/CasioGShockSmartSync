@@ -25,7 +25,8 @@ fun AppConnectionSpinner(modifier: Modifier = Modifier) {
     }
     val sessionState by sessionManager.sessionState.collectAsState()
 
-    if (sessionState.phase is SessionPhase.Connecting) {
+    // A background read connects without the person asking: no spinner for it.
+    if (sessionState.phase is SessionPhase.Connecting && !org.avmedia.gshockGoogleSync.session.BackgroundConnection.active) {
         AppCard(
             modifier = modifier,
             padding = 8.dp,

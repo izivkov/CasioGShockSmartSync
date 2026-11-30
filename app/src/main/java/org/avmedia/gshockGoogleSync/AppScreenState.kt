@@ -1,6 +1,7 @@
 package org.avmedia.gshockGoogleSync
 
 import org.avmedia.gshockGoogleSync.session.BackgroundConnection
+import org.avmedia.gshockGoogleSync.session.ConnectionCause
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -122,6 +123,8 @@ class AppScreenState @Inject constructor(
 
                 is SessionPhase.Ready -> AppNavigationState(
                     when {
+                        // A background read of the health data stays off the screen: the app stays where it is.
+                        session.cause == ConnectionCause.BACKGROUND_READ -> AppScreen.PRE_CONNECTION
                         session.isRunningActions -> AppScreen.RUN_ACTIONS
                         else -> when (phase.entryReason) {
                             EntryReason.NORMAL, EntryReason.BACKGROUND -> AppScreen.MAIN_NAVIGATION
