@@ -50,6 +50,7 @@ interface WatchProtocol {
                 CasioConstants.CHARACTERISTICS.CASIO_SETTING_FOR_BASIC.code to SettingsIO::onReceived,
                 CasioConstants.CHARACTERISTICS.CASIO_SETTING_FOR_BLE.code to TimeAdjustmentIO::onReceived,
                 CasioConstants.CHARACTERISTICS.CASIO_ACTIVITY_RECORD.code to StepCounterIO::onReceived,
+                0x00 to StepCounterIO::onDrspReceived,
                 CasioConstants.CHARACTERISTICS.ERROR.code to ErrorIO::onReceived,
                 CasioConstants.CHARACTERISTICS.FIND_PHONE.code to RunActionsIO::onReceived,
                 CasioConstants.CHARACTERISTICS.CMD_SET_TIMEMODE.code to UnknownIO::onReceived,
