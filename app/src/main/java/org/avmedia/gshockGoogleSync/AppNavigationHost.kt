@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.session.ConnectionButton
 import org.avmedia.gshockGoogleSync.session.LinkState
+import org.avmedia.gshockGoogleSync.ui.common.AppConnectionSpinner
 import org.avmedia.gshockGoogleSync.ui.others.PreConnectionScreen
 import org.avmedia.gshockGoogleSync.ui.others.RunActionsScreen
 import org.avmedia.gshockGoogleSync.ui.others.RunFindPhoneScreen
@@ -43,7 +44,13 @@ fun AppNavigationHost(
 
     LinkBarLayout(sessionState.link, Modifier.fillMaxSize().padding(contentPadding)) {
         when (state.screen) {
-            AppScreen.INITIAL, AppScreen.PRE_CONNECTION, AppScreen.ERROR -> PreConnectionScreen()
+            AppScreen.INITIAL, AppScreen.PRE_CONNECTION, AppScreen.ERROR -> Box(Modifier.fillMaxSize()) {
+                PreConnectionScreen()
+                AppConnectionSpinner(
+                    visible = state.showConnectionSpinner,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
             AppScreen.CONTENT_SELECTOR -> ContentSelector(viewModel)
             AppScreen.MAIN_NAVIGATION -> MainScreens(viewModel)
             AppScreen.RUN_ACTIONS -> RunActionsScreen()

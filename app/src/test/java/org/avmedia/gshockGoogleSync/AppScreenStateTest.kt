@@ -2,12 +2,15 @@ package org.avmedia.gshockGoogleSync
 
 import org.avmedia.gshockGoogleSync.session.ConnectionButton
 import org.avmedia.gshockGoogleSync.session.EntryReason
+import org.avmedia.gshockGoogleSync.session.BackgroundConnection
 import org.avmedia.gshockGoogleSync.session.SessionPhase
 import org.avmedia.gshockGoogleSync.session.SessionState
 import org.avmedia.gshockGoogleSync.ui.health.resolveDistanceKm
 import org.avmedia.gshockapi.model.StepCounterData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppScreenStateTest {
@@ -32,6 +35,22 @@ class AppScreenStateTest {
     fun connectingStaysOnPreConnectionScreen() {
         val state = SessionState(phase = SessionPhase.Connecting)
         assertEquals(AppScreen.PRE_CONNECTION, screenFor(state).screen)
+    }
+
+    @Test
+    fun spinnerShowsOnlyDuringForegroundConnection() {
+        val wasActive = BackgroundConnection.active
+        try {
+            BackgroundConnection.active = false
+            assertTrue(screenFor(SessionState(phase = SessionPhase.Connecting)).showConnectionSpinner)
+            assertFalse(screenFor(SessionState(phase = SessionPhase.Closed("Watch Disconnected"))).showConnectionSpinner)
+            assertFalse(screenFor(ready(EntryReason.NORMAL)).showConnectionSpinner)
+
+            BackgroundConnection.active = true
+            assertFalse(screenFor(SessionState(phase = SessionPhase.Connecting)).showConnectionSpinner)
+        } finally {
+            BackgroundConnection.active = wasActive
+        }
     }
 
     @Test

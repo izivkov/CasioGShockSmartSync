@@ -32,6 +32,7 @@ class PreConnectionViewModel
 constructor(
     private val api: GShockRepository,
     private val sessionManager: SessionManager,
+    private val companionDeviceCoordinator: CompanionDeviceCoordinator,
     @param:ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -56,8 +57,6 @@ constructor(
         val isAlwaysConnected: Boolean = false,
         val allowConnection: Boolean = false,
     )
-
-    @Inject lateinit var companionDeviceCoordinator: CompanionDeviceCoordinator
 
     /** Watches the person removed in this run: they stay out of the list even if the system still reports them for a moment. */
     private val removedAddresses: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
@@ -168,28 +167,31 @@ constructor(
     }
 
     fun loadPairedDevices() {
-        val associations = api.getAssociationsWithNames(appContext)
-        val lastAddress = LocalDataStorage.get(appContext, KEY_LAST_DEVICE_ADDRESS, "")
+        viewModelScope.launch {
+            companionDeviceCoordinator.ensureLocalStorageCleaned()
+            val associations = api.getAssociationsWithNames(appContext)
+            val lastAddress = LocalDataStorage.get(appContext, KEY_LAST_DEVICE_ADDRESS, "")
 
-        val associationsByAddress = associations.associateBy { it.address.uppercase() }
-        val allAddresses = (associations.map { it.address } + LocalDataStorage.getDeviceAddresses(appContext))
-            .distinctBy { it.uppercase() }
-            .filter { normalizedAddress(it) !in removedAddresses }
+            val associationsByAddress = associations.associateBy { it.address.uppercase() }
+            val allAddresses = (associations.map { it.address } + LocalDataStorage.getDeviceAddresses(appContext))
+                .distinctBy { it.uppercase() }
+                .filter { normalizedAddress(it) !in removedAddresses }
 
-        val items = allAddresses.map { address ->
-            val association = associationsByAddress[address.uppercase()]
-            val isLastUsed = address.equals(lastAddress, ignoreCase = true)
-            val name = association?.name?.takeIf { it.isNotBlank() }
-                ?: LocalDataStorage.getDeviceName(appContext, address)
-                ?: noWatchString
-            val isAlwaysConnected = org.avmedia.gshockGoogleSync.session.WatchModelOverride.isAlwaysConnected(name)
-            DeviceItem(
-                name, address, isLastUsed, isAlwaysConnected,
-                isAlwaysConnected && org.avmedia.gshockGoogleSync.session.AlwaysConnectedAllow.isEnabled(address)
-            )
+            val items = allAddresses.map { address ->
+                val association = associationsByAddress[address.uppercase()]
+                val isLastUsed = address.equals(lastAddress, ignoreCase = true)
+                val name = association?.name?.takeIf { it.isNotBlank() }
+                    ?: LocalDataStorage.getDeviceName(appContext, address)
+                    ?: noWatchString
+                val isAlwaysConnected = org.avmedia.gshockGoogleSync.session.WatchModelOverride.isAlwaysConnected(name)
+                DeviceItem(
+                    name, address, isLastUsed, isAlwaysConnected,
+                    isAlwaysConnected && org.avmedia.gshockGoogleSync.session.AlwaysConnectedAllow.isEnabled(address)
+                )
+            }
+
+            _pairedDevices.value = formatDeviceNames(items)
         }
-
-        _pairedDevices.value = formatDeviceNames(items)
     }
 
     private fun formatDeviceNames(items: List<DeviceItem>): List<DeviceItem> {

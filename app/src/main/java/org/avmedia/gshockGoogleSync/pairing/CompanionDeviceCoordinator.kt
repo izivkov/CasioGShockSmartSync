@@ -14,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
 import org.avmedia.gshockapi.EventAction
@@ -30,6 +32,7 @@ class CompanionDeviceCoordinator @Inject constructor(
 ) {
     private val coordinatorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var activeScanAddresses: Set<String>? = null
+    private val localStorageCleanupMutex = Mutex()
 
     /** Addresses with an attempt loop running: a second request for the same watch joins the first. */
     private val connecting = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -148,16 +151,20 @@ class CompanionDeviceCoordinator @Inject constructor(
     }
 
     suspend fun init() {
-        cleanupLocalStorage()
+        ensureLocalStorageCleaned()
         syncAssociations()
     }
 
-    private suspend fun cleanupLocalStorage() {
-        val repositoryAssociations = repository.getAssociations(context).map { it.uppercase() }
-        val localAddresses = LocalDataStorage.getDeviceAddresses(context)
-        localAddresses.filter { it !in repositoryAssociations }.forEach { address ->
-            Timber.i("Cleaning up orphaned local association: $address")
-            LocalDataStorage.removeDeviceAddress(context, address)
+    suspend fun ensureLocalStorageCleaned() {
+        localStorageCleanupMutex.withLock {
+            val repositoryAssociations = repository.getAssociations(context)
+                .mapTo(mutableSetOf(), ::normalizedBluetoothAddress)
+            val localAddresses = LocalDataStorage.getDeviceAddresses(context)
+            localAddresses.filter { normalizedBluetoothAddress(it) !in repositoryAssociations }
+                .forEach { address ->
+                    Timber.i("Cleaning up orphaned local association: $address")
+                    LocalDataStorage.removeDeviceAddress(context, address)
+                }
         }
     }
 
@@ -298,6 +305,9 @@ class CompanionDeviceCoordinator @Inject constructor(
         const val CONNECTION_WINDOW_MS = 120_000L
     }
 }
+
+private fun normalizedBluetoothAddress(address: String): String =
+    address.uppercase().filter(Char::isLetterOrDigit)
 
 object CompanionDeviceEventGate {
     private const val DEDUP_WINDOW_MS = 5_000L

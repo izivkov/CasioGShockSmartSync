@@ -42,7 +42,8 @@ enum class AppScreen {
 
 data class AppNavigationState(
     val screen: AppScreen = AppScreen.INITIAL,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val showConnectionSpinner: Boolean = false
 )
 
 /**
@@ -118,7 +119,8 @@ class AppScreenState @Inject constructor(
 
                 // The pre-connection screen shows the connection progress.
                 SessionPhase.Connecting -> AppNavigationState(
-                    if (BackgroundConnection.active) AppScreen.INITIAL else AppScreen.PRE_CONNECTION
+                    screen = if (BackgroundConnection.active) AppScreen.INITIAL else AppScreen.PRE_CONNECTION,
+                    showConnectionSpinner = !BackgroundConnection.active
                 )
 
                 is SessionPhase.Ready -> AppNavigationState(
