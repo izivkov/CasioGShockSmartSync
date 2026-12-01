@@ -110,8 +110,12 @@ private class GShockManagerImpl(
     }
 
     override fun initialize() {
-        super.initialize()
         ProgressEvents.onNext("BleManagerInitialized")
+        requestMtu(256)
+            .with { _, mtu -> Timber.i("Negotiated BLE MTU: $mtu") }
+            .fail { _, status -> Timber.w("Failed to negotiate BLE MTU: $status") }
+            .enqueue()
+        registerNotifications()
     }
 
     // Characteristic map — stores all discovered characteristic UUIDs and properties
@@ -121,8 +125,11 @@ private class GShockManagerImpl(
     )
 
     private val characteristicUUIDs = mutableMapOf<String, CharacteristicInfo>()
+    private val notifiableCharacteristics = mutableListOf<BluetoothGattCharacteristic>()
 
     private fun initCharacteristicsMap(gatt: BluetoothGatt) {
+        characteristicUUIDs.clear()
+        notifiableCharacteristics.clear()
         gatt.services.forEach { service ->
             service.characteristics.forEach { char ->
                 characteristicUUIDs[char.uuid.toString()] =
@@ -138,38 +145,40 @@ private class GShockManagerImpl(
             Timber.i("UUID: $key, Properties: ${propsToString(info.properties)}")
         }
 
-        // A new link: notifications must be enabled again (the descriptors are per connection).
+        // Keep discovered notify characteristics for initialize(), where the manager serializes
+        // notification setup with MTU negotiation before it reports the device ready.
         org.avmedia.gshockapi.casio.NotificationSubscriptions.beginDiscovery()
-
-        // Subscribe to notifications on every characteristic that supports them.
-        // Mirrors the Python subscribe-all approach — no per-model whitelists needed.
         gatt.services.forEach { service ->
             service.characteristics.forEach { char ->
                 val hasNotify = char.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0
                 val hasIndicate = char.properties and BluetoothGattCharacteristic.PROPERTY_INDICATE != 0
-                if ((hasNotify || hasIndicate) && org.avmedia.gshockapi.casio.NotificationSubscriptions.claim(char.uuid)) {
-                    setNotificationCallback(char).with { _, data ->
-                        val hexData =
-                            data.value?.joinToString(separator = " ", prefix = "0x") {
-                                String.format("%02X", it)
-                            }
-                        Timber.d("Notification from ${char.uuid}: $hexData")
-                        org.avmedia.gshockapi.casio.NotificationSubscriptions.logNotification(char.uuid, hexData)
-                        org.avmedia.gshockapi.casio.WatchLink.onNotification(char.uuid, hexData)
-                        org.avmedia.gshockapi.casio.WatchLink.withSource(char.uuid) { dataReceivedCallback?.dataReceived(hexData) }
-
-                        Timber.i("=======> registered notification for ${char.uuid}")
-                    }
-                    enableNotifications(char)
-                        .fail { _, status ->
-                            Timber.d("Failed to enable notifications for ${char.uuid}: $status")
-                        }
-                        .done {
-                            Timber.d("Subscribed to notifications: ${char.uuid}")
-                        }
-                        .enqueue()
-                }
+                if (hasNotify || hasIndicate) notifiableCharacteristics.add(char)
             }
+        }
+    }
+
+    private fun registerNotifications() {
+        for (char in notifiableCharacteristics) {
+            if (!org.avmedia.gshockapi.casio.NotificationSubscriptions.claim(char.uuid)) continue
+            setNotificationCallback(char).with { _, data ->
+                val hexData =
+                    data.value?.joinToString(separator = " ", prefix = "0x") {
+                        String.format("%02X", it)
+                    }
+                Timber.d("Notification from ${char.uuid}: $hexData")
+                org.avmedia.gshockapi.casio.NotificationSubscriptions.logNotification(char.uuid, hexData)
+                org.avmedia.gshockapi.casio.WatchLink.onNotification(char.uuid, hexData)
+                org.avmedia.gshockapi.casio.WatchLink.withSource(char.uuid) { dataReceivedCallback?.dataReceived(hexData) }
+            }
+            Timber.i("=======> registered notification callback for ${char.uuid}")
+            enableNotifications(char)
+                .fail { _, status ->
+                    Timber.d("Failed to enable notifications for ${char.uuid}: $status")
+                }
+                .done {
+                    Timber.d("Subscribed to notifications: ${char.uuid}")
+                }
+                .enqueue()
         }
     }
 
@@ -187,7 +196,6 @@ private class GShockManagerImpl(
             .retry(3, 100)
             .useAutoConnect(true)
             .done {
-                requestMtu(256).enqueue()
                 Timber.d("Connected with autoConnect!")
             }
             .fail { _, status -> Timber.d("Failed with status $status") }
