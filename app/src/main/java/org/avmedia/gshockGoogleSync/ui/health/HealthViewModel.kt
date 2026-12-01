@@ -36,9 +36,9 @@ enum class StepDataOption {
 
 private const val FEATURE_STEP_COUNTER = "time.step_counter"
 private val STEP_POLL_INTERVAL = 5.minutes
-private val STEP_FETCH_TIMEOUT = 8.seconds
+private val STEP_FETCH_TIMEOUT = 12.seconds
 // A DW-H5600 LifeLog transfer takes 30 to 100 seconds, so it needs a longer timeout and a
-// slower poll than the ABL-100 step read.
+// slower poll than the ABL-100 step read. Keep this above the API's 10-second step-read timeout.
 // The DW-H5600 does not use the ABL-100 exercise profile. These average values stand in until
 // the watch's own profile is decoded. The step goal comes from the watch, not from this profile.
 private val H5600_AVERAGE_PROFILE = ExerciseProfile(stepGoal = 8000, height = 170, weight = 70)

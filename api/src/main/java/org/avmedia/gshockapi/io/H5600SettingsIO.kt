@@ -64,12 +64,13 @@ object H5600SettingsIO {
         code: Int,
         touched: Set<Int>,
         size: Int = PACKET_SIZE,
+        matches: (back: ByteArray, expected: ByteArray) -> Boolean = { back, expected -> back.contentEquals(expected) },
         transform: (IntArray) -> IntArray?,
     ): IntArray {
         checkSupported()
         var before: IntArray? = null
         val result =
-            RawSettingIO.modifySafe(code, touched) { frame ->
+            RawSettingIO.modifySafe(code, touched, matches = matches) { frame ->
                 val p = IntArray(frame.size) { frame[it].toInt() and 0xFF }
                 checkPacket(code, p, size)
                 before = p.copyOf()
@@ -226,8 +227,17 @@ object H5600SettingsIO {
      */
     suspend fun setBasicSettings(settings: JSONObject) {
         val fields = settings.keys().asSequence().associateWith { key -> settings.opt(key).takeUnless { settings.isNull(key) } }
-        modifyChecked(BASIC_SETTINGS_CODE, SettingsIOFunctional.OWNED_BYTES, WatchInfo.settingsSize) { packet ->
-            SettingsIOFunctional.applyTo(packet, fields)
-        }
+        modifyChecked(
+            BASIC_SETTINGS_CODE,
+            SettingsIOFunctional.OWNED_BYTES,
+            WatchInfo.settingsSize,
+            matches = { back, expected ->
+                back.size == expected.size &&
+                    SettingsIOFunctional.matchesFields(
+                        IntArray(back.size) { back[it].toInt() and 0xFF },
+                        fields,
+                    )
+            },
+        ) { packet -> SettingsIOFunctional.applyTo(packet, fields) }
     }
 }

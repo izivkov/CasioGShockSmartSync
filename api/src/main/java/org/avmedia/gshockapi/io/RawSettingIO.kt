@@ -215,14 +215,19 @@ object RawSettingIO {
     private const val LOG_BYTES = 8
 
     /**
-     * Read, change only [touched] bytes, write (the write result must be OK), read back and compare, serialized per code.
-     * [change] gets a fresh copy of the frame and returns the frame to write, or null (refused) / an equal frame (no write).
+     * Read-modify-write one code, serialized per code. [change] gets a fresh frame copy and returns the frame to write,
+     * or null (refused) / an equal frame (no write). [matches] controls read-back verification and defaults to exact
+     * frame equality.
      */
     suspend fun modifySafe(
         code: Int,
         touched: Set<Int>,
+        matches: (back: ByteArray, expected: ByteArray) -> Boolean = { back, expected -> back.contentEquals(expected) },
         change: (ByteArray) -> ByteArray?,
-    ): SettingWriteResult = withLock(code) { safeWriter().update(code, touched) { change(it.copyOf()) } }
+    ): SettingWriteResult =
+        withLock(code) {
+            safeWriter().update(code, touched, matches = matches) { change(it.copyOf()) }
+        }
 
     /** The checked writer every setting write goes through: [read] defaults to [readFrame]. */
     fun safeWriter(read: suspend (Int) -> ByteArray? = ::readFrame): SafeSettingWrite =

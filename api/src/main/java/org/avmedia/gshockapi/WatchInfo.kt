@@ -98,6 +98,9 @@ data object WatchInfo {
     val hasPowerSavingMode: Boolean
         @RequiresApi(Build.VERSION_CODES.O)
         get() = getState().info.hasPowerSavingMode
+    val hasDoNotDisturb: Boolean
+        @RequiresApi(Build.VERSION_CODES.O)
+        get() = getState().info.hasDoNotDisturb
     val chimeInSettings: Boolean
         @RequiresApi(Build.VERSION_CODES.O)
         get() = getState().info.chimeInSettings
@@ -232,6 +235,7 @@ data object WatchInfo {
         val alwaysConnected: Boolean = false,
         val findButtonUserDefined: Boolean = false,
         val hasPowerSavingMode: Boolean = true,
+        val hasDoNotDisturb: Boolean = false,
         val chimeInSettings: Boolean = false,
         val vibrate: Boolean = false,
         val hasHealthFunctions: Boolean = false,
@@ -401,6 +405,7 @@ data object WatchInfo {
                 hasAutoLight = true, hasReminders = false,
                 vibrate = true, chimeInSettings = true,
                 findButtonUserDefined = true,
+                hasPowerSavingMode = false,
                 shortLightDuration = "1.5s", longLightDuration = "5s",
                 // 0x28 index 0 is a battery step 0..6 (the HA sensor's source): shown on the main screen as step * 100 / 6.
                 hasBatteryLevel = true, batteryLevelLowerLimit = 0, batteryLevelUpperLimit = 6,
@@ -444,6 +449,7 @@ data object WatchInfo {
                 alwaysConnected = true,
                 findButtonUserDefined = true,
                 hasPowerSavingMode = false,
+                hasDoNotDisturb = true,
             ),
             ModelInfo(
                 // Oceanus analog, single button (A). Supports pairing, time sync (following the
@@ -540,6 +546,7 @@ data object WatchInfo {
             // Module 3554: GPR-H1000
             put("GPR-H1000", WatchModel.GPR)
             // Module 3565: ABL-100WE
+            put("ABL-100", WatchModel.ABL_100)
             put("ABL-100WE", WatchModel.ABL_100)
             // Module 3568: GBD-300
             put("GBD-300", WatchModel.GBD)

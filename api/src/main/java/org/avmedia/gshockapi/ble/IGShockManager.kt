@@ -32,6 +32,23 @@ typealias OnConnectedType = (String, String) -> Unit
 
 internal fun resolveDeviceName(name: String?): String = name?.takeIf { it.isNotBlank() } ?: "CASIO"
 
+internal fun resolveWriteType(
+    preferredWithResponse: Boolean,
+    properties: Int,
+): Int? {
+    val supportsWrite = properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0
+    val supportsWriteWithoutResponse =
+        properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0
+
+    return when {
+        preferredWithResponse && supportsWrite -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        !preferredWithResponse && supportsWriteWithoutResponse -> BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        supportsWrite -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        supportsWriteWithoutResponse -> BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        else -> null
+    }
+}
+
 enum class GetSetMode {
     GET,
     SET,
@@ -508,13 +525,15 @@ private class GShockManagerImpl(
                 GetSetMode.CONVOY -> writeCharacteristicHolderConvoy
             }
 
-        // The write type comes from the command table: request and notification text without response, settings with response.
-        val writeType =
-            if (WatchChannel.of(handle).withResponse) {
-                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-            } else {
-                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-            }
+        val preferredWithResponse = WatchChannel.of(handle).withResponse
+        val writeType = characteristic?.let { resolveWriteType(preferredWithResponse, it.properties) }
+        if (writeType == null) {
+            Timber.e(
+                "Cannot write handle=${handle.name} characteristic=${characteristic?.uuid}: " +
+                    "properties=${characteristic?.properties?.let(::propsToString) ?: "unavailable"}",
+            )
+            return false
+        }
 
         val isStartupRead = handle == GetSetMode.GET && data.firstOrNull()?.toInt()?.and(0xFF) in setOf(0x10, 0x22)
         val requestHex = data.joinToString(" ") { "%02X".format(it) }
@@ -530,7 +549,12 @@ private class GShockManagerImpl(
                     finished.complete(true)
                 }
                 .fail { _, status ->
-                    Timber.e("Write failed: request=0x$requestHex status=$status")
+                    Timber.e(
+                        "Write failed: request=0x$requestHex handle=${handle.name} " +
+                            "characteristic=${characteristic?.uuid} " +
+                            "properties=${characteristic?.properties?.let(::propsToString)} " +
+                            "writeType=$writeType status=$status",
+                    )
                     finished.complete(false)
                 }
                 .invalid { finished.complete(false) }

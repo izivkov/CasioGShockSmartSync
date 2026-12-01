@@ -17,7 +17,7 @@ data class Settings(
     var timeAdjustment: Boolean = true,
     var adjustmentTimeMinutes: Int = 30,
     var fineAdjustment: Int = 0,
-    var DnD: Boolean = false, // for always-connected watches only, like the ECB-30
+    var DnD: Boolean = false, // for watches that expose this setting, such as the ECB-30
     var font: String = "Standard", // "Standard" or "Classic"
     var soundMode: String? = null, // "MUTE", "CUSTOM", or "VIBE_ONLY"
     var watchFaceNumber: Int? = null, // 1 or 2

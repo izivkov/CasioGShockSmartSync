@@ -209,7 +209,7 @@ object WatchVariables {
                 if (supported("alarms.chime")) settings(it).hourlyChime else null
             },
             Variable("watch.settings.do_not_disturb", "Do not disturb (always-connected watches)", needsWatch = true, meta = ValueMeta.of(WATCH_SETTINGS, BOOL)) {
-                if (supported("time_adjustment.always_connected")) settings(it).DnD else null
+                if (supported("settings.do_not_disturb")) settings(it).DnD else null
             },
             Variable("watch.settings.font", "Display font, Standard or Classic", needsWatch = true, meta = ValueMeta.of(WATCH_SETTINGS, TEXT)) {
                 if (supported("settings.multiple_fonts")) settings(it).font else null
