@@ -30,6 +30,8 @@ enum class ConnectionState {
 
 typealias OnConnectedType = (String, String) -> Unit
 
+internal fun resolveDeviceName(name: String?): String = name?.takeIf { it.isNotBlank() } ?: "CASIO"
+
 enum class GetSetMode {
     GET,
     SET,
@@ -274,12 +276,7 @@ private class GShockManagerImpl(
                 device.createBond()
             }
 
-            if (device.name == null) {
-                ProgressEvents.onNext("ApiError", "Cannot obtain device name")
-                return
-            }
-
-            val name = device.name ?: "CASIO"
+            val name = resolveDeviceName(device.name)
             onConnected(name, device.address)
 
             connectionState = ConnectionState.CONNECTED
