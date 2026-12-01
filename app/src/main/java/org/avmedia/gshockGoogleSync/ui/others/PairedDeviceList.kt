@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,14 +56,12 @@ fun PairedDeviceList(
     modifier: Modifier = Modifier,
 ) {
     if (devices.isEmpty()) return
-    Box(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-        AppCard(modifier = Modifier.fillMaxWidth().testTag(PAIRED_DEVICES_TAG), padding = 0.dp) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                devices.forEach { device -> DeviceRow(device, onDisassociate, onAllowConnection) }
-            }
+    AppCard(modifier = modifier.fillMaxHeight().testTag(PAIRED_DEVICES_TAG), padding = 0.dp) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            devices.forEach { device -> DeviceRow(device, onDisassociate, onAllowConnection) }
         }
     }
 }

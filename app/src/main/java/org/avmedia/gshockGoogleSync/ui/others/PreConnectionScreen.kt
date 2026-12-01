@@ -89,7 +89,7 @@ private const val BOND_STATE_NONE = BluetoothDevice.BOND_NONE
 private const val BOND_STATE_BONDING = BluetoothDevice.BOND_BONDING
 private const val BOND_STATE_BONDED = BluetoothDevice.BOND_BONDED
 private const val PAIRING_TIMEOUT_MS = 60000L
-private const val GUIDELINE_LIST_TOP = 0.82f
+private const val GUIDELINE_LIST_TOP = 0.78f
 
 @SuppressLint("MissingPermission")
 @Composable
@@ -254,7 +254,7 @@ fun PreConnectionScreen(
                             modifier =
                                 Modifier
                                     .align(Alignment.BottomStart)
-                                    .padding(start = 0.dp, bottom = 16.dp)
+                                    .padding(bottom = 8.dp)
                                     .fillMaxWidth(0.5f)
                                     .fillMaxHeight(1f - GUIDELINE_LIST_TOP)
                         ) {
@@ -266,9 +266,7 @@ fun PreConnectionScreen(
                                 onAllowConnection = { device, allow ->
                                     ptrConnectionViewModel.toggleAllowConnection(device.address, allow)
                                 },
-                                modifier = Modifier
-                                    .padding(4.dp)
-                                    .fillMaxWidth()
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
 
