@@ -4,7 +4,7 @@
   <a href="https://f-droid.org/en/packages/org.avmedia.gshockGoogleSync/"><img src="https://img.shields.io/badge/F--Droid-Available-brightgreen" alt="F-Droid"></a>
   <a href="https://play.google.com/store/apps/details?id=org.avmedia.gshockGoogleSync"><img src="https://img.shields.io/badge/Google%20Play-Get%20it%20on-blue?logo=google-play&logoColor=white" alt="Google Play"></a>
   <a href="https://github.com/izivkov/CasioGShockSmartSync"><img src="https://img.shields.io/badge/GitHub-Source-blue" alt="GitHub"></a>
-  <a href="https://github.com/izivkov/CasioGShockSmartSync/releases"><img src="https://img.shields.io/badge/version-43.0.0-blue" alt="Version"></a>
+  <a href="https://github.com/izivkov/CasioGShockSmartSync/releases"><img src="https://img.shields.io/badge/version-42.9.30-blue" alt="Version"></a>
   <a href="#"><img src="https://img.shields.io/badge/Connection-Fast-green" alt="Connection Speed"></a>
 </p>
 
@@ -94,7 +94,6 @@ The app works with many Bluetooth-enabled G-Shock, Edifice, Oceanus, and Pro Tre
 
 ---
 
-<a id="dw-h5600-health-data"></a>
 ## DW-H5600 Health Data
 
 The DW-H5600 (and the GBX-H5600 family) records steps, heart rate, blood oxygen, sleep and workouts on the watch. The app reads that record, the watch's **LifeLog**, over Bluetooth **without a Casio ID**, and keeps it on your phone.
@@ -153,7 +152,6 @@ Health data stays on your phone. It leaves only when you export it, or when you 
 
 ---
 
-<a id="plugins"></a>
 ## Plugins
 
 Plugins connect Smart Sync to other apps and services, so the watch's data and controls can be used outside the app. The plugin system is built to keep your data under your control:

@@ -31,7 +31,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private const val NO_VALUE = "\u2013"
-private val TIME_FORMAT: DateTimeFormatter get() = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.getDefault())
+private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.getDefault())
 
 /**
  * LifeLog data read from a DW-H5600, grouped into cards: steps, energy and activity, heart rate, watch

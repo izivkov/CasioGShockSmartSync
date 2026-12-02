@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,8 +106,7 @@ private fun ChartCard(title: String, summary: String, ui: HistoryUi, n: Int, cha
             }
             chart()
             Row(Modifier.fillMaxWidth()) {
-                val locale = LocalLocale.current.platformLocale
-                val f = DateTimeFormatter.ofPattern("d MMM", locale)
+                val f = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
                 AppText(ui.today.minusDays(n - 1L).format(f), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 AppText(ui.today.format(f), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -121,10 +119,9 @@ private fun CalendarCard(ui: HistoryUi, events: HistoryEvents) {
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val locale = LocalLocale.current.platformLocale
                 TextButton(onClick = { events.onMonth(-1) }) { Text("<") }
                 AppText(
-                    ui.month.month.getDisplayName(TextStyle.FULL, locale) + " " + ui.month.year,
+                    ui.month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + ui.month.year,
                     fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = { events.onMonth(1) }, enabled = ui.month < java.time.YearMonth.from(ui.today)) { Text(">") }
@@ -169,8 +166,7 @@ private fun DetailCard(date: LocalDate, ui: HistoryUi, events: HistoryEvents) {
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val locale = LocalLocale.current.platformLocale
-                AppText(date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale)), fontSize = 16.sp, modifier = Modifier.weight(1f))
+                AppText(date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())), fontSize = 16.sp, modifier = Modifier.weight(1f))
                 TextButton(onClick = { events.onSelect(null) }) { Text("Close") }
             }
             if (day == null && night == null) AppText("Nothing was read for this day.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
