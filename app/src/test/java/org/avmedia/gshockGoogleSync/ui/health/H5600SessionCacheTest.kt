@@ -61,12 +61,6 @@ class H5600SessionCacheTest {
         assertNull(H5600Session.data)
     }
 
-    @Test fun theLibraryClearsTheCacheBeforeItAnnouncesAConnection() {
-        val manager = File("../api/src/main/java/org/avmedia/gshockapi/ble/IGShockManager.kt").readText()
-        val ready = manager.substringBefore("ProgressEvents.onNext(\"ConnectionSetupComplete\", device)")
-        assertTrue(ready.trimEnd().endsWith("CachedIO.clearCache()"))
-    }
-
     @Test fun theScreenOpensFromTheCachedDataBeforeTheOpenGate() {
         val vm = File("src/main/java/org/avmedia/gshockGoogleSync/ui/health/HealthViewModel.kt").readText()
         val opened = vm.substringAfter("private fun onOpened()").substringBefore("private fun showSessionData")

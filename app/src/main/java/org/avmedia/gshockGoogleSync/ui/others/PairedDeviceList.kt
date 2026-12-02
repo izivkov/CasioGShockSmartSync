@@ -58,8 +58,11 @@ fun PairedDeviceList(
     if (devices.isEmpty()) return
     AppCard(modifier = modifier.fillMaxHeight().testTag(PAIRED_DEVICES_TAG), padding = 0.dp) {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             devices.forEach { device -> DeviceRow(device, onDisassociate, onAllowConnection) }
         }

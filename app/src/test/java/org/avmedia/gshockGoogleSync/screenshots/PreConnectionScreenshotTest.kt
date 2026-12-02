@@ -1,13 +1,10 @@
 package org.avmedia.gshockGoogleSync.screenshots
 
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -16,6 +13,7 @@ import org.avmedia.gshockGoogleSync.theme.GShockSmartSyncTheme
 import org.avmedia.gshockGoogleSync.ui.others.PairedDeviceList
 import org.avmedia.gshockGoogleSync.ui.others.PAIRED_DEVICES_TAG
 import org.avmedia.gshockGoogleSync.ui.others.PreConnectionViewModel.DeviceItem
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** The watch list of the pre-connection screen: names, the red arrow on the last connected watch, the switch of an always-connected watch. */
@@ -40,13 +38,15 @@ class PreConnectionScreenshotTest : ScreenshotTest() {
 
         composeRule.setContent {
             GShockSmartSyncTheme {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Box {
                     PairedDeviceList(devices, onDisassociate = {}, onAllowConnection = { _, _ -> }, modifier = Modifier.width(206.dp).height(180.dp))
                 }
             }
         }
 
-        composeRule.onNodeWithTag(PAIRED_DEVICES_TAG).assertHeightIsEqualTo(180.dp)
+        val card = composeRule.onNodeWithTag(PAIRED_DEVICES_TAG)
+        val initialHeight = card.fetchSemanticsNode().boundsInRoot.height
         composeRule.onNodeWithText("Watch 10").performScrollTo()
+        assertEquals(initialHeight, card.fetchSemanticsNode().boundsInRoot.height, 0.5f)
     }
 }

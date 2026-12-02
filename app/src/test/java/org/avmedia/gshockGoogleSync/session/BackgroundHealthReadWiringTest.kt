@@ -83,7 +83,8 @@ class BackgroundHealthReadWiringTest {
         assertTrue(connected.indexOf("readAndDisconnect(normalizedAddress)") in 0 until connected.indexOf("\"LastDeviceName\""))
         val vm = src("ui/others/PreConnectionViewModel.kt")
         assertEquals(2, Regex("!org\\.avmedia\\.gshockGoogleSync\\.session\\.BackgroundConnection\\.active").findAll(vm).count())
-        assertTrue("BackgroundConnection.active" in src("ui/common/AppConnectionSpinner.kt"))
+        assertTrue("BackgroundConnection.active" in src("AppScreenState.kt"))
+        assertTrue("visible = state.showConnectionSpinner" in src("AppNavigationHost.kt"))
     }
 
     @Test fun theHealthScreenNeverReadsTheDwH5600() {

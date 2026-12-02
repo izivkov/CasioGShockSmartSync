@@ -20,7 +20,7 @@ class OneLifeLogReaderTest {
 
     @Test fun onlyTheKnownPlacesStartALifeLogRead() {
         assertTrue("sources not found from ${File(".").absolutePath}", sources.isNotEmpty())
-        val allowed = setOf("HealthViewModel.kt", "WatchVariables.kt", "ActionContainer.kt")
+        val allowed = setOf("HealthViewModel.kt", "WatchVariables.kt", "ActionContainer.kt", "BackgroundHealthRead.kt")
         val found = offenders("getStepCount(", allowed)
         assertTrue("start LifeLog reads through known places: $found", found.isEmpty())
     }
