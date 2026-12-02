@@ -9,7 +9,7 @@ import org.avmedia.gshockapi.model.BodyReadings
  * (0x58). A line only where the watch sent a value; no lines = no card. Pure.
  */
 internal object BodyLines {
-    private val AT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.getDefault())
+    private val AT: DateTimeFormatter get() = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.getDefault())
 
     fun lines(body: BodyReadings?): List<Pair<String, String>> {
         if (body == null) return emptyList()
