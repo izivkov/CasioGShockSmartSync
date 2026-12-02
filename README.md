@@ -94,6 +94,7 @@ The app works with many Bluetooth-enabled G-Shock, Edifice, Oceanus, and Pro Tre
 
 ---
 
+<a id="dw-h5600-health-data"></a>
 ## DW-H5600 Health Data
 
 The DW-H5600 (and the GBX-H5600 family) records steps, heart rate, blood oxygen, sleep and workouts on the watch. The app reads that record, the watch's **LifeLog**, over Bluetooth **without a Casio ID**, and keeps it on your phone.
@@ -152,6 +153,7 @@ Health data stays on your phone. It leaves only when you export it, or when you 
 
 ---
 
+<a id="plugins"></a>
 ## Plugins
 
 Plugins connect Smart Sync to other apps and services, so the watch's data and controls can be used outside the app. The plugin system is built to keep your data under your control:
