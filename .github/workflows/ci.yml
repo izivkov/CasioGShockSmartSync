@@ -26,4 +26,11 @@ jobs:
           java-version: "21"
 
       - name: Run lint, unit tests, and assemble debug APK
-        run: ./gradlew app:lint testGithubDebugUnitTest assembleDebug
+        run: ./gradlew app:lint testGithubDebugUnitTest assembleGithubDebug
+
+      - name: Upload GitHub debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartsync-github-debug
+          path: app/build/outputs/apk/github/debug/*.apk
+          if-no-files-found: error
