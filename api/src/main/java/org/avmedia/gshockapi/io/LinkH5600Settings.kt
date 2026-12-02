@@ -5,6 +5,7 @@ import androidx.annotation.RequiresApi
 import org.avmedia.gshockapi.link.WatchLink
 import org.avmedia.gshockapi.model.SmartAlarm
 import org.avmedia.gshockapi.model.SoundMode
+import org.avmedia.gshockapi.model.Settings
 import org.avmedia.gshockapi.model.WatchFaceItem
 import org.avmedia.gshockapi.protocols.H5600Protocol
 import org.avmedia.gshockapi.utils.Utils
@@ -101,6 +102,38 @@ class LinkH5600Settings internal constructor(private val link: WatchLink) {
             .let { SoundMode.fromCode(it[1]) }
             .also { if (it == mode) Timber.i("Sound mode already $mode, not writing") }
 
+    // ---- Time format (0x13) ----
+
+    suspend fun getBasicSettings(): Settings {
+        checkSupported()
+        val frame = link.rawSettings.withLock(TIME_FORMAT_CODE) {
+            Utils.byteArrayOfIntArray(link.rawSettings.request(TIME_FORMAT_CODE))
+        }
+        val fields = H5600BasicSettingsCodec.parse(frame) ?: error("Unexpected 0x13 basic-settings packet")
+        return Settings().also {
+            it.timeFormat = fields.timeFormat.orEmpty()
+            it.buttonTone = fields.buttonTone ?: it.buttonTone
+            it.keyVibration = fields.keyVibration ?: it.keyVibration
+            it.autoLight = fields.autoLight ?: it.autoLight
+            it.lightDuration = fields.lightDuration.orEmpty()
+            it.powerSavingMode = fields.powerSavingMode ?: it.powerSavingMode
+            it.hourlyChime = fields.hourlyChime ?: it.hourlyChime
+        }
+    }
+
+    suspend fun getTimeFormat(): String = getBasicSettings().timeFormat
+
+    suspend fun setBasicSettings(change: H5600BasicSettingsCodec.Change) {
+        checkSupported()
+        if (change.isEmpty) return
+        val result = link.rawSettings.modifySafe(TIME_FORMAT_CODE, H5600BasicSettingsCodec.TOUCHED_BYTES) {
+            H5600BasicSettingsCodec.withSettings(it, change)
+        }
+        (result as? SettingWriteResult.Failed)?.let { error(it.message) }
+    }
+
+    suspend fun setTimeFormat(format: String) = setBasicSettings(H5600BasicSettingsCodec.Change(timeFormat = format))
+
     // ---- Watch face (0x51) ----
 
     suspend fun getWatchFaceItem(): WatchFaceItem? = getWatchFaceCode()?.let { WatchFaceItem.fromCode(it) }
@@ -139,6 +172,7 @@ class LinkH5600Settings internal constructor(private val link: WatchLink) {
 
     internal companion object {
         const val SOUND_MODE_CODE = 0x42
+        const val TIME_FORMAT_CODE = 0x13
         const val WATCH_FACE_CODE = 0x51
         const val SMART_ALARM_CODE = 0x50
         const val TIME_MANAGER_CODE = 0x39

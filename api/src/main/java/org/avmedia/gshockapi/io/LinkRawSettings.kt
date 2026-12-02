@@ -69,6 +69,8 @@ class LinkRawSettings internal constructor(private val watchLink: WatchLink) {
         /** The alarm frames (0x15, 0x16) and the cache key of their read ([LinkAlarms]). */
         private val ALARM_CODES = setOf(0x15, 0x16)
         private const val ALARMS_CACHE_KEY = "GET_ALARMS"
+        private const val BASIC_SETTINGS_CODE = 0x13
+        private const val BASIC_SETTINGS_CACHE_KEY = "GET_SETTINGS"
 
         /** The watch answers a settings read within 10 s. */
         const val READ_TIMEOUT_MS = 10_000L
@@ -111,6 +113,11 @@ class LinkRawSettings internal constructor(private val watchLink: WatchLink) {
     private class Failure(val text: String) : IllegalStateException(text)
 
     private class NoAnswer(code: Int) : IllegalStateException("no answer to 0x%02X".format(code))
+
+    private fun invalidateCache(code: Int) {
+        if (code in ALARM_CODES) watchLink.cache.remove(ALARMS_CACHE_KEY)
+        if (code == BASIC_SETTINGS_CODE) watchLink.cache.remove(BASIC_SETTINGS_CACHE_KEY)
+    }
 
     /** The default check of a code read: the answer is longer than the code and, for `3D 30`, names the same sub-request. */
     private fun answersRequest(request: ByteArray, frame: IntArray): Boolean =
@@ -241,9 +248,12 @@ class LinkRawSettings internal constructor(private val watchLink: WatchLink) {
             read = read,
             write = { frame ->
                 Timber.i("RawSettingIO write: ${frame.toHex()}")
-                val ok = link.sendChecked(frame)
-                // The alarms' own read keeps its answer: a slot written here makes it stale (the next read asks the watch).
-                if (((frame.firstOrNull()?.toInt() ?: 0) and 0xFF) in ALARM_CODES) watchLink.cache.remove(ALARMS_CACHE_KEY)
+                val code = (frame.firstOrNull()?.toInt() ?: 0) and 0xFF
+                val ok = try {
+                    link.sendChecked(frame)
+                } finally {
+                    invalidateCache(code)
+                }
                 if (!ok) throw WriteNotConfirmed("no write result")
             },
             settle = { delay(settleMs) },
@@ -255,6 +265,7 @@ class LinkRawSettings internal constructor(private val watchLink: WatchLink) {
     /** Writes a full packet (first byte = code) to the watch, not waited for. */
     fun write(packet: IntArray) {
         Timber.i("RawSettingIO write: ${packet.toHex()}")
+        packet.firstOrNull()?.let(::invalidateCache)
         link.sendPacket(packet)
     }
 }

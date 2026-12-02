@@ -293,23 +293,21 @@ constructor(
 
     private fun handleLightDuration(value: Any, updatedObjects: MutableSet<Setting>) {
         val setting = state.value.settingsMap[Light::class.java] as Light
-        setting.duration =
-            if (value == Light.LightDuration.TWO_SECONDS.value) {
-                Light.LightDuration.TWO_SECONDS
-            } else {
-                Light.LightDuration.FOUR_SECONDS
-            }
+        setting.duration = when (value) {
+            Light.LightDuration.TWO_SECONDS.value -> Light.LightDuration.TWO_SECONDS
+            Light.LightDuration.FOUR_SECONDS.value -> Light.LightDuration.FOUR_SECONDS
+            else -> return
+        }
         updatedObjects.add(setting)
     }
 
     private fun handleTimeFormat(value: Any, updatedObjects: MutableSet<Setting>) {
         val setting = state.value.settingsMap[Locale::class.java] as Locale
-        setting.timeFormat =
-            if (value == Locale.TimeFormat.TWELVE_HOURS.value) {
-                Locale.TimeFormat.TWELVE_HOURS
-            } else {
-                Locale.TimeFormat.TWENTY_FOUR_HOURS
-            }
+        setting.timeFormat = when (value) {
+            Locale.TimeFormat.TWELVE_HOURS.value -> Locale.TimeFormat.TWELVE_HOURS
+            Locale.TimeFormat.TWENTY_FOUR_HOURS.value -> Locale.TimeFormat.TWENTY_FOUR_HOURS
+            else -> return
+        }
         updatedObjects.add(setting)
     }
 

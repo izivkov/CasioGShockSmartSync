@@ -34,6 +34,109 @@ internal object Frame {
     ): Int = if (on) value or mask else value and mask.inv()
 }
 
+/** Time format (0x13), bit 0 of byte 1: 0 is 12-hour and 1 is 24-hour. */
+object TimeFormatCodec {
+    const val CODE = 0x13
+    private const val FORMAT_MASK = 0x01
+
+    fun parse(frame: ByteArray): String? {
+        if (!Frame.hasIndex(frame, CODE, 0)) return null
+        val flags = Frame.u8(frame, 0) ?: return null
+        return if (flags and FORMAT_MASK != 0) "24h" else "12h"
+    }
+
+    fun withFormat(frame: ByteArray, format: String): ByteArray? {
+        if (parse(frame) == null || format != "12h" && format != "24h") return null
+        val flags = Frame.u8(frame, 0) ?: return null
+        return Frame.withBytes(frame, mapOf(0 to Frame.bits(flags, FORMAT_MASK, format == "24h")))
+    }
+
+    val FORMAT_BYTES: Set<Int> = setOf(1)
+}
+
+/** DW-H5600's 0x13 settings represented by the public [org.avmedia.gshockapi.model.Settings] model. */
+object H5600BasicSettingsCodec {
+    const val CODE = 0x13
+    private const val FLAGS_INDEX = 0
+    private const val LIGHT_DURATION_INDEX = 1
+    private const val OPERATION_FLAGS_INDEX = 11
+    private const val POWER_SAVING_MASK = 0x10
+    private const val BUTTON_SOUND_MASK = 0x04
+    private const val BUTTON_VIBRATION_MASK = 0x08
+    private const val HOURLY_CHIME_MASK = 0x20
+
+    data class Fields(
+        val timeFormat: String?,
+        val buttonTone: Boolean?,
+        val keyVibration: Boolean?,
+        val autoLight: Boolean?,
+        val lightDuration: String?,
+        val powerSavingMode: Boolean?,
+        val hourlyChime: Boolean?,
+    )
+
+    data class Change(
+        val timeFormat: String? = null,
+        val buttonTone: Boolean? = null,
+        val keyVibration: Boolean? = null,
+        val autoLight: Boolean? = null,
+        val lightDuration: String? = null,
+        val powerSavingMode: Boolean? = null,
+    ) {
+        val isEmpty: Boolean
+            get() = timeFormat == null && buttonTone == null && keyVibration == null &&
+                autoLight == null && lightDuration == null && powerSavingMode == null
+    }
+
+    fun parse(frame: ByteArray): Fields? {
+        if (!Frame.hasIndex(frame, CODE, OPERATION_FLAGS_INDEX)) return null
+        val flags = Frame.u8(frame, FLAGS_INDEX) ?: return null
+        val operationFlags = Frame.u8(frame, OPERATION_FLAGS_INDEX) ?: return null
+        return Fields(
+            timeFormat = TimeFormatCodec.parse(frame),
+            buttonTone = operationFlags and BUTTON_SOUND_MASK != 0,
+            keyVibration = operationFlags and BUTTON_VIBRATION_MASK != 0,
+            autoLight = LightSettingsCodec.autoLight(frame),
+            lightDuration = LightSettingsCodec.duration(frame)?.let(::settingDuration),
+            powerSavingMode = flags and POWER_SAVING_MASK == 0,
+            hourlyChime = operationFlags and HOURLY_CHIME_MASK != 0,
+        )
+    }
+
+    fun withSettings(frame: ByteArray, change: Change): ByteArray? {
+        if (!Frame.hasIndex(frame, CODE, FLAGS_INDEX)) return null
+        var result = frame.copyOf()
+        change.timeFormat?.let { result = TimeFormatCodec.withFormat(result, it) ?: return null }
+        change.autoLight?.let { result = LightSettingsCodec.withAutoLight(result, it) ?: return null }
+        change.lightDuration?.let {
+            val encoded = durationCode(it) ?: return null
+            result = LightSettingsCodec.withDuration(result, encoded) ?: return null
+        }
+        change.powerSavingMode?.let { enabled ->
+            val flags = Frame.u8(result, FLAGS_INDEX) ?: return null
+            result = Frame.withBytes(result, mapOf(FLAGS_INDEX to Frame.bits(flags, POWER_SAVING_MASK, !enabled)))
+        }
+        if (change.buttonTone != null || change.keyVibration != null) {
+            var operationFlags = Frame.u8(result, OPERATION_FLAGS_INDEX) ?: return null
+            change.buttonTone?.let { operationFlags = Frame.bits(operationFlags, BUTTON_SOUND_MASK, it) }
+            change.keyVibration?.let { operationFlags = Frame.bits(operationFlags, BUTTON_VIBRATION_MASK, it) }
+            result = Frame.withBytes(result, mapOf(OPERATION_FLAGS_INDEX to operationFlags))
+        }
+        return result
+    }
+
+    val TOUCHED_BYTES: Set<Int> = setOf(1, LIGHT_DURATION_INDEX + 1, OPERATION_FLAGS_INDEX + 1)
+
+    private fun settingDuration(value: String): String = if (value == "short") "2s" else "4s"
+
+    private fun durationCode(value: String): String? =
+        when (value) {
+            "2s", "1.5s", "short" -> "short"
+            "4s", "5s", "long" -> "long"
+            else -> null
+        }
+}
+
 /** Heart-rate measurement (0x41). Index 0 bits 0-1: 0 off, 1 during activities, 2 always. */
 object HeartRateSettingCodec {
     const val CODE = 0x41

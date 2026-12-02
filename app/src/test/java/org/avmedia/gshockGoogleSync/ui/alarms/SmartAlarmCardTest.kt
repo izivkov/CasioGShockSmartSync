@@ -33,10 +33,10 @@ class SmartAlarmCardTest {
         assertFalse(smartAlarmShownFor(""))
     }
 
-    @Test fun theCardShowsTimeOnSnoozeAndWakeWindow() {
+    @Test fun theCardShowsTimeUsingTheNormalAlarmTimeFormat() {
         rule.setContent { SmartAlarmCard(SmartAlarmUi(alarm = SmartAlarmCodec.Setting(6, 30, true, false, 30)), SmartAlarmEvents()) }
         rule.onNodeWithText("Smart alarm").assertIsDisplayed()
-        rule.onNodeWithText("06:30").assertIsDisplayed()
+        rule.onNodeWithText(formatTime(6, 30, rule.activity.applicationContext)).assertIsDisplayed()
         rule.onNodeWithText("Snooze").assertIsDisplayed()
         rule.onNodeWithText("30 min").assertIsDisplayed()
     }
