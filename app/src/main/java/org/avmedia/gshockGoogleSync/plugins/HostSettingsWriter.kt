@@ -52,6 +52,7 @@ class HostSettingsWriter(
                         log(who, "set $key to $value failed: ${result.message}")
                         failures += "$key: ${result.message}"
                     }
+                    else -> {}
                 }
             }
             if (wrote) afterWrites()
