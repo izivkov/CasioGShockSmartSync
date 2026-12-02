@@ -53,4 +53,8 @@ class LinkCache internal constructor() {
     fun <T : Any> get(key: String): T =
         state.cache[key.uppercase()]?.let { it as T }
             ?: throw IllegalStateException("Key $key not found in cache")
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> getOrNull(key: String): T? =
+        state.cache[key.uppercase()] as? T
 }

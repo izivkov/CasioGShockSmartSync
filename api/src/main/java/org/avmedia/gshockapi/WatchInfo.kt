@@ -92,6 +92,9 @@ data object WatchInfo {
     val findButtonUserDefined: Boolean
         @RequiresApi(Build.VERSION_CODES.O)
         get() = getState().info.findButtonUserDefined
+    val hasDoNotDisturb: Boolean
+        @RequiresApi(Build.VERSION_CODES.O)
+        get() = getState().info.findButtonUserDefined
     val hasPowerSavingMode: Boolean
         @RequiresApi(Build.VERSION_CODES.O)
         get() = getState().info.hasPowerSavingMode

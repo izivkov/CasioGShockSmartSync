@@ -62,7 +62,7 @@ class WatchSettingsAccess @Inject constructor() {
         problems.remove(code)
         if (isBusy) return null
         val request = requestFor(code)
-        val reply = RawSettingIO.read(request, REPLY_TIMEOUT_MS) { it.size > 1 && (request.size < 2 || it[1] == request[1]) }
+        val reply = RawSettingIO.read(request, REPLY_TIMEOUT_MS, accept = { it.size > 1 && (request.size < 2 || it[1] == request[1]) })
         val frame = reply.frame
         if (frame == null) {
             problems[code] = reply.failure ?: "no answer"
@@ -86,7 +86,7 @@ class WatchSettingsAccess @Inject constructor() {
         if (isBusy) return null
         val code = request[0].toInt() and 0xFF
         problems.remove(code)
-        val reply = RawSettingIO.read(request, REPLY_TIMEOUT_MS, accept)
+        val reply = RawSettingIO.read(request, REPLY_TIMEOUT_MS, accept = accept)
         if (reply.frame == null) problems[code] = reply.failure ?: "no answer"
         return reply.frame
     }
@@ -155,6 +155,7 @@ fun SettingWriteResult.text(what: String): String =
         SettingWriteResult.Done -> "$what saved and read back from the watch."
         SettingWriteResult.Written -> "$what saved. The watch did not answer the check in time; look at the watch."
         SettingWriteResult.Unchanged -> "$what is already like that."
+        SettingWriteResult.Unconfirmed -> "$what sent to the watch."
         is SettingWriteResult.Failed -> message
     }
 
