@@ -7,14 +7,15 @@ import androidx.annotation.Keep
  *
  * Attached to [StepCounterData.h5600]. It is null for the ABL-100 and other watches.
  *
- * Only values with a known source are populated. Energy is provisional: it is the header
- * energy, read as kcal, which matched the watch display within 1 kcal on one day.
+ * Only values with a known source are populated. Energy is the header energy in kcal (verified against field logs).
  */
 @Keep
 data class H5600HealthData(
-    /** Energy from the transfer header, in kcal, if [energyIsProvisional] holds. */
+    /** Energy of the day so far from the transfer header, in kcal. */
     val energyKcal: Int? = null,
-    val energyIsProvisional: Boolean = true,
+    /** Always false: the header energy is kcal. Kept for older readers of this model. */
+    @Deprecated("The header energy is verified as kcal")
+    val energyIsProvisional: Boolean = false,
     /** Daily heart-rate values the watch stores for the day. */
     val heartRate: HeartRateSummary? = null,
     /** Heart-rate samples from the last few minutes covered by the transfer. */
@@ -31,7 +32,16 @@ data class H5600HealthData(
     val sleep: SleepData? = null,
     /** Blood oxygen, breathing exercises, cardio status and stairs; null on a transfer without them. */
     val body: BodyReadings? = null,
+    /** The newest closed day of [closedDays] in the older shape; null without one. */
+    @Deprecated("Use closedDays")
     val dailySummary: DailySummary? = null,
+    /** Totals of the days the watch has closed (section 0x63), oldest first; empty on a transfer without them. */
+    val closedDays: List<ClosedDay> = emptyList(),
+    /**
+     * Energy per hour of the read's day from the 5-minute energy slots (section 0x51), kcal, 24 entries; null where no
+     * slot of that hour was transferred.
+     */
+    val hourlyKcal: List<Int?> = emptyList(),
     /**
      * Heart rate per 2-minute slot from section 0x52, oldest first, watch local time; only slots with a valid value. A read
      * carries only the slots since the last read; the app lays them over the stored day.
@@ -39,19 +49,42 @@ data class H5600HealthData(
     val heartRateSlots: List<HeartRateSlot> = emptyList(),
 )
 
-/** One heart rate value of section 0x52: the start of its 2-minute slot (watch local time) and the bpm. */
+/**
+ * One heart rate value of section 0x52: the start of its 2-minute slot (watch local time), the bpm, and the watch's
+ * reliability of it (byte 1 of the record: 0, 25, 50, 75 or 100; null when the record says none, 254, or another value).
+ * The spikes after the watch is put on come with 0 or 25.
+ */
 @Keep
 data class HeartRateSlot(
     val time: java.time.LocalDateTime,
     val bpm: Int,
+    val reliability: Int? = null,
 )
 
-/** The daily summary section (0x5C): steps, calories and a u16 that is likely the resting calories (not confirmed). */
+/** The newest closed day in the older shape: steps and energy in kcal. [restingCalories] has no source and stays null. */
 @Keep
 data class DailySummary(
     val steps: Long,
     val calories: Long,
     val restingCalories: Int?,
+)
+
+/**
+ * One day the watch has closed (section 0x63, one record per day): its final totals. [date] is the watch's local date;
+ * a field is null when the watch marks it "no data".
+ */
+@Keep
+data class ClosedDay(
+    val date: java.time.LocalDate,
+    /** Time zone byte of the record in quarter hours. */
+    val zoneQuarterHours: Int?,
+    val energyKcal: Int?,
+    val steps: Int?,
+    val stepGoal: Int?,
+    /** Steps as a percentage of the goal, as the watch computed it. */
+    val goalPercent: Int?,
+    val activity: ActivitySeconds?,
+    val heartRate: HeartRateSummary?,
 )
 
 /** Daily heart-rate values in beats per minute. A field is null when the watch has no valid value. */
@@ -72,16 +105,27 @@ data class HeartRateSamples(
 )
 
 /**
- * Activity time for the day, as the watch reports it, in seconds.
- * Walking, cycling and other add up to [activeSeconds] on the watch (checked on 2026-10-26 and 2026-11-16).
+ * Activity time for the day, as the watch classifies it, in seconds.
+ * Running, walking, cycling, sitting and other add up to [activeSeconds] (verified against field logs).
+ * [unnamedSeconds] is a seventh value of the same group whose meaning is not known; it is no activity category.
  */
 @Keep
 data class ActivitySeconds(
     val runSeconds: Int,
     val walkSeconds: Int,
     val cycleSeconds: Int,
-    val zeroSeconds: Int,
+    val sittingSeconds: Int,
     val otherSeconds: Int,
-    val stillSeconds: Int,
+    val unnamedSeconds: Int,
     val activeSeconds: Int,
-)
+) {
+    @Deprecated("Renamed", ReplaceWith("sittingSeconds"))
+    val zeroSeconds: Int get() = sittingSeconds
+
+    @Deprecated("Renamed: its meaning is not known", ReplaceWith("unnamedSeconds"))
+    val stillSeconds: Int get() = unnamedSeconds
+
+    /** True when the parts add up to the total, as they do on every verified read. */
+    val partsMatchTotal: Boolean
+        get() = runSeconds + walkSeconds + cycleSeconds + sittingSeconds + otherSeconds == activeSeconds
+}

@@ -154,6 +154,29 @@ object PhysicalSettingsCodec {
         value: Int,
     ): ByteArray? = withValue(frame, VO2MAX_INDEX, 4, value, VO2MAX_RANGE)
 
+    /** The three values the watch can work out itself; [flag] is the value's "set by the user" bit in frame byte 6. */
+    enum class Measured(val flag: Int) { MAX_HR(1), RESTING_HR(2), VO2MAX(4) }
+
+    /**
+     * Sets or clears only the "set by the user" bit of [which]. Cleared, the watch works the value out itself again;
+     * the value byte stays as it is. Confirmed on a GBX-H5600 for all three bits, set and clear.
+     */
+    fun withByUser(
+        frame: ByteArray,
+        which: Measured,
+        byUser: Boolean,
+    ): ByteArray? {
+        if (parseBody(frame) == null) return null
+        val flags = Frame.u8(frame, FLAGS_INDEX) ?: return null
+        return Frame.withBytes(frame, mapOf(FLAGS_INDEX to Frame.bits(flags, which.flag, byUser)))
+    }
+
+    /** The watch works the value out itself again. */
+    fun withAuto(
+        frame: ByteArray,
+        which: Measured,
+    ): ByteArray? = withByUser(frame, which, false)
+
     private fun withValue(
         frame: ByteArray,
         index: Int,
@@ -170,6 +193,7 @@ object PhysicalSettingsCodec {
     val MAX_HR_BYTES: Set<Int> = setOf(MAX_HR_INDEX + 1, FLAGS_INDEX + 1)
     val RESTING_HR_BYTES: Set<Int> = setOf(RESTING_HR_INDEX + 1, FLAGS_INDEX + 1)
     val VO2MAX_BYTES: Set<Int> = setOf(VO2MAX_INDEX + 1, FLAGS_INDEX + 1)
+    val BY_USER_BYTES: Set<Int> = setOf(FLAGS_INDEX + 1)
 
     val BEDTIME_BYTES: Set<Int> = setOf(BED_INDEX + 1, BED_INDEX + 2)
     val WAKE_BYTES: Set<Int> = setOf(WAKE_INDEX + 1, WAKE_INDEX + 2)

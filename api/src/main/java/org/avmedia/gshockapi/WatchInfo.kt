@@ -776,8 +776,7 @@ data object WatchInfo {
     private val h5600FamilyNames = setOf("DW-H5600", "DW-GH5600", "GM-H5600", "GBX-H5600")
 
     /** True when [watchName] is one of the exact H5600-family models supported by the app. */
-    fun isH5600Family(watchName: String): Boolean =
-        modelNameOf(watchName).uppercase() in h5600FamilyNames
+    fun isH5600Family(watchName: String): Boolean = modelNameOf(watchName).uppercase() in h5600FamilyNames
 
     /** Look up whether a watch model is always-connected by device name. */
     @RequiresApi(Build.VERSION_CODES.O)
@@ -788,9 +787,12 @@ data object WatchInfo {
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    private fun isAlwaysConnectedFor(watchName: String, model: WatchModel): Boolean =
+    private fun isAlwaysConnectedFor(
+        watchName: String,
+        model: WatchModel,
+    ): Boolean =
         !modelNameOf(watchName).equals("GBD-H2000", ignoreCase = true) &&
-                resolveModelInfo(model).alwaysConnected
+            resolveModelInfo(model).alwaysConnected
 
     /** Pure: build a complete new State from a device name. */
     @RequiresApi(Build.VERSION_CODES.O)

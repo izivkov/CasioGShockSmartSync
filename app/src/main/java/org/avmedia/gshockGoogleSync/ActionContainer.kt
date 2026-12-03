@@ -490,7 +490,7 @@ constructor(
         val hasHourlyChime = watchFeatureManager.isFeatureSupported("alarms.chime")
         if (hasHourlyChime && updateHourlyChime) {
             val chimeEnabled = alarms.firstOrNull()?.hasHourlyChime ?: false
-            api.setSettings(api.getSettings().copy(hourlyChime = chimeEnabled))
+            api.setHourlyChime(chimeEnabled)
         }
         val settings = if (hasHourlyChime) api.getSettings() else null
 

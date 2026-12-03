@@ -27,7 +27,8 @@ object HistoryMapper {
                 distanceM = data.takeIf { it.currentDaySteps != null }?.let { Math.round(resolveDistanceKm(it) * 1000f) },
                 kcal = h.energyKcal,
                 activeMin = act?.activeSeconds?.div(60),
-                walkSec = act?.walkSeconds, runSec = act?.runSeconds, stillSec = act?.stillSeconds,
+                walkSec = act?.walkSeconds, runSec = act?.runSeconds,
+                stillSec= act?.unnamedSeconds,
                 hrRest = hr?.restingBpm, hrMin = hr?.minBpm, hrMax = hr?.maxBpm,
             )
             data.hourlyByHour.forEachIndexed { i, steps -> if (steps != null) hours[i] = HourRow(today.toString(), i, steps = steps) }

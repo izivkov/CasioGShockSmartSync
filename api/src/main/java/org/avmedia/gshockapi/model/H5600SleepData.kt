@@ -7,9 +7,9 @@ import java.time.LocalDateTime
 /**
  * Sleep and night values from the LifeLog sections 0x53 (stage timeline) and 0x5A (nightly record).
  *
- * Everything the watch marks "no data" is null. Times are the watch's wall clock without a zone.
- * UNCONFIRMED until a real night is checked: the time base of the stage timeline (read as seconds from
- * its start time) and the date a night belongs to (read as the day it began).
+ * Everything the watch marks "no data" is null. The watch keeps the times in UTC; here they are the wall clock of
+ * the zone the decoder was given (the phone's). Stage times count from their night's start; a night is dated by the
+ * local date of its end. See [org.avmedia.gshockapi.io.H5600SleepDecoder].
  */
 @Keep
 data class SleepData(
@@ -19,16 +19,17 @@ data class SleepData(
     val nights: List<SleepNight>,
     /** Stage changes of the newest timeline record, oldest first. */
     val stages: List<SleepStage>,
-    /** Start of the newest timeline record. */
+    /** Start of the newest timeline record: its night's start. */
     val stagesStart: LocalDateTime?,
 )
 
 @Keep
 data class SleepNight(
     val date: LocalDate,
-    /** Time zone byte of the record in quarter hours (UTC-4 is -16). */
+    /** Time zone byte of the record in quarter hours (UTC-4 is -16); whether it holds daylight saving time is not known. */
     val zoneQuarterHours: Int?,
     val sleepScore: Int?,
+    /** Nightly Recharge status, 1 (very poor) to 6 (very good). */
     val rechargeStatus: Int?,
     val rechargeLevel: Int?,
     val fellAsleep: LocalDateTime?,
@@ -37,7 +38,7 @@ data class SleepNight(
     val deepMinutes: Int?,
     val lightMinutes: Int?,
     val remMinutes: Int?,
-    /** Long interruptions during the night, minutes. */
+    /** Awakenings during the night (each wake of 2 minutes or more), minutes. */
     val awakeMinutes: Int?,
     val heartRateNight: Int?,
     val heartRateBaseline: Int?,
@@ -53,7 +54,10 @@ data class SleepNight(
                 remMinutes == null && heartRateNight == null && breathingRate == null
 }
 
-/** One change of sleep stage: from [time] on the sleeper is in [stage] ("awake", "rem", "light", "deep"). */
+/**
+ * One change of sleep stage: from [time] on the sleeper is in [stage] ("awake", "rem", "light", "deep"). A wake of 2
+ * minutes or more counts as an awakening, a shorter one as an interruption.
+ */
 @Keep
 data class SleepStage(
     val time: LocalDateTime,

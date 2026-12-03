@@ -289,6 +289,13 @@ interface IGShockAPI {
     fun setSettings(settings: Settings)
 
     /**
+     * Updates only the hourly-chime setting, preserving other watch settings.
+     */
+    suspend fun setHourlyChime(enabled: Boolean) {
+        setSettings(getSettings().copy(hourlyChime = enabled))
+    }
+
+    /**
      * Disconnects from the current watch.
      */
     fun disconnect()

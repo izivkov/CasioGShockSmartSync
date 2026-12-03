@@ -71,7 +71,8 @@ class H5600HealthDecoderTest {
         assertEquals(60, data.hourlyByHour[18])
         assertEquals(3, data.hourlyIntervals.size)
         assertEquals(1263, data.h5600?.energyKcal)
-        assertTrue(data.h5600?.energyIsProvisional == true)
+        // Energy slots are kcal x 128, each cut to whole kcal: 100, 200 and 300 are 0, 1 and 2.
+        assertEquals(3, data.h5600?.hourlyKcal?.get(18))
     }
 
     /** Hour 23 had 179 steps before 18:00: yesterday's late slots must not count as today's. */
@@ -117,5 +118,52 @@ class H5600HealthDecoderTest {
 
         assertEquals(true, data?.h5600?.lifeLogPending)
         assertEquals(true, data?.h5600?.activityLogPending)
+    }
+
+    @Test
+    fun readsActivityTimesAndHeartRateFromCurrentStats() {
+        // Values from the 2026-11-16 sync: walk 2932 s, bike 24 s, other 60 s, active 3016 s,
+        // max 156, min 47, resting 62 bpm.
+        val body = ByteArray(94)
+        body[15] = 0x62
+        fun putHms(offset: Int, hours: Int, minutes: Int, seconds: Int) {
+            body[offset] = hours.toByte()
+            body[offset + 1] = minutes.toByte()
+            body[offset + 2] = seconds.toByte()
+        }
+        putHms(16, 0, 0, 0)
+        putHms(19, 0, 48, 52)
+        putHms(22, 0, 0, 24)
+        putHms(28, 0, 1, 0)
+        putHms(34, 0, 50, 16)
+        body[88] = 0x9C.toByte()
+        body[90] = 0x2F
+        body[92] = 0x3E
+
+        val data = H5600HealthDecoder.decode(
+            notifications(header(steps = 0, energy = 0), frame(0x65, listOf(body))),
+            mapOf(0x65 to 99),
+            zone,
+        )
+
+        assertNotNull(data)
+        assertEquals(2932, data!!.h5600?.activity?.walkSeconds)
+        assertEquals(24, data.h5600?.activity?.cycleSeconds)
+        assertEquals(60, data.h5600?.activity?.otherSeconds)
+        assertEquals(3016, data.h5600?.activity?.activeSeconds)
+        assertEquals(156, data.h5600?.heartRate?.maxBpm)
+        assertEquals(47, data.h5600?.heartRate?.minBpm)
+        assertEquals(62, data.h5600?.heartRate?.restingBpm)
+        assertTrue(data.warnings.none { it.contains("differs") })
+    }
+
+    @Test
+    fun eachHeartRateRecordCarriesItsReliability() {
+        // Newest first: 100, 75, 50, 25, 0, then 254 (no reliability) and a value outside the steps.
+        val records = listOf(100, 75, 50, 25, 0, 254, 33).map { byteArrayOf(80, it.toByte(), 0x00, 0x08) }
+        val f = frame(0x52, records)
+        val slots = H5600HealthDecoder.decode(notifications(header(0, 0), f), mapOf(0x52 to f.size), zone)!!.h5600!!.heartRateSlots
+        assertEquals(listOf(null, null, 0, 25, 50, 75, 100), slots.map { it.reliability })
+        assertEquals(List(7) { 80 }, slots.map { it.bpm })
     }
 }

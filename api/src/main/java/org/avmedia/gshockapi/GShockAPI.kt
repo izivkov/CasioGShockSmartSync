@@ -7,6 +7,8 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import CachedIO
+import org.json.JSONObject
 import org.avmedia.gshockapi.ble.Connection
 import org.avmedia.gshockapi.ble.GShockPairingManager
 import org.avmedia.gshockapi.ble.GetSetMode
@@ -701,6 +703,15 @@ class GShockAPI(private val context: Context) : IGShockAPI {
      */
     override fun setSettings(settings: Settings) {
         WatchInfo.protocol.setSettings(settings)
+    }
+
+    override suspend fun setHourlyChime(enabled: Boolean) {
+        if (H5600SettingsIO.isSupported()) {
+            H5600SettingsIO.setBasicSettings(JSONObject().put("hourlyChime", enabled))
+            CachedIO.remove("GET_SETTINGS")
+        } else {
+            super<IGShockAPI>.setHourlyChime(enabled)
+        }
     }
 
     /**

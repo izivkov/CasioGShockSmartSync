@@ -57,9 +57,10 @@ object RawSettingIO {
 
     // Seams for unit tests (a fake watch); production values below.
     @Volatile var link: SettingLink = AndroidSettingLink
-    var tryTimeoutMs = 3_000L
+    var tryTimeoutMs = READ_TIMEOUT_MS
     var retryBaseDelayMs = 0L
-    var settleMs = 0L
+    // The BLE write callback can precede the watch applying the setting; allow it to settle before read-back.
+    var settleMs = 1_000L
 
     /** The result of [read]: the [frame] (code first), or the plain-words [failure]. */
     class Reply(val frame: ByteArray?, val failure: String?)

@@ -21,13 +21,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import org.avmedia.gshockGoogleSync.ui.watchhealth.ChoiceDialog
 import org.avmedia.gshockGoogleSync.ui.watchhealth.TimeDialog
-import org.avmedia.gshockGoogleSync.ui.watchhealth.hhmm
 import org.avmedia.gshockapi.io.SmartAlarmCodec
 
 /** The Alarms tab shows the smart alarm card only for the H5600 family (the watches with the 0x50 smart alarm). */
@@ -56,11 +56,12 @@ fun SmartAlarmCard(ui: SmartAlarmUi, events: SmartAlarmEvents) {
     var windowOpen by remember { mutableStateOf(false) }
     val alarm = ui.alarm
     val can = alarm != null && !ui.working
+    val context = LocalContext.current
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().alpha(if (can) 1f else 0.5f).padding(horizontal = 4.dp, vertical = 4.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 AppTextExtraLarge(
-                    text = alarm?.let { hhmm(it.hour to it.minute) } ?: "--:--",
+                    text = alarm?.let { formatTime(it.hour, it.minute, context) } ?: "--:--",
                     modifier = Modifier.padding(4.dp).then(if (can) Modifier.clickable { timeOpen = true } else Modifier),
                 )
                 Spacer(Modifier.width(8.dp))

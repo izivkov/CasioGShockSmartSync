@@ -21,9 +21,10 @@ class WriteNotConfirmed(message: String) : Exception(message)
  * 1. read the current frame of request [code];
  * 2. the caller changes only the decoded fields, and says which frame bytes it may touch ([touched]);
  * 3. any other byte that differs stops the write;
- * 4. write (the write result must be OK), wait [settle], read again, and compare with the expected frame using [matches].
- * A read-back is only a safety check after the write result: no answer to it is not a failure ([SettingWriteResult.Written]);
- * a different value is reported once and never retried. No code here knows a layout.
+ * 4. attempt the write, wait [settle], read again, and compare with the expected frame using [matches]. A matching
+ * read-back confirms the change even if the BLE write result was missing or failed. If the write was confirmed but
+ * read-back gets no answer, the result is [SettingWriteResult.Written]; a different value is reported and never retried.
+ * No code here knows a layout.
  */
 class SafeSettingWrite(
     private val read: suspend (code: Int) -> ByteArray?,
@@ -60,15 +61,25 @@ class SafeSettingWrite(
             return SettingWriteResult.Failed("The change would alter other bytes. Nothing was changed.")
         }
         if (after.contentEquals(before)) return SettingWriteResult.Unchanged
-        try {
-            write(after)
-        } catch (e: WriteNotConfirmed) {
-            return SettingWriteResult.Failed("The watch did not confirm the change. Check the setting on the watch.")
-        }
+        val writeConfirmed =
+            try {
+                write(after)
+                true
+            } catch (e: WriteNotConfirmed) {
+                false
+            }
         settle()
-        val back = readValue() ?: return SettingWriteResult.Written
+        val back =
+            readValue()
+                ?: return if (writeConfirmed) {
+                    SettingWriteResult.Written
+                } else {
+                    SettingWriteResult.Failed("The watch did not confirm the change. Check the setting on the watch.")
+                }
         return if (matches(back, expectedBack(before, after))) {
             SettingWriteResult.Done
+        } else if (!writeConfirmed) {
+            SettingWriteResult.Failed("The watch did not confirm the change. Check the setting on the watch.")
         } else {
             SettingWriteResult.Failed("The watch did not keep the change. Check the setting on the watch.")
         }

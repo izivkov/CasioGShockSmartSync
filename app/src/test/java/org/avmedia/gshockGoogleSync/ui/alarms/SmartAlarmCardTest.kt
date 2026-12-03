@@ -1,5 +1,6 @@
 package org.avmedia.gshockGoogleSync.ui.alarms
 
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -34,11 +35,18 @@ class SmartAlarmCardTest {
     }
 
     @Test fun theCardShowsTimeOnSnoozeAndWakeWindow() {
+        Settings.System.putString(rule.activity.contentResolver, Settings.System.TIME_12_24, "24")
         rule.setContent { SmartAlarmCard(SmartAlarmUi(alarm = SmartAlarmCodec.Setting(6, 30, true, false, 30)), SmartAlarmEvents()) }
         rule.onNodeWithText("Smart alarm").assertIsDisplayed()
         rule.onNodeWithText("06:30").assertIsDisplayed()
         rule.onNodeWithText("Snooze").assertIsDisplayed()
         rule.onNodeWithText("30 min").assertIsDisplayed()
+    }
+
+    @Test fun theCardUsesTheSystemTwelveHourTimeFormat() {
+        Settings.System.putString(rule.activity.contentResolver, Settings.System.TIME_12_24, "12")
+        rule.setContent { SmartAlarmCard(SmartAlarmUi(alarm = SmartAlarmCodec.Setting(6, 30, true, false, 30)), SmartAlarmEvents()) }
+        rule.onNodeWithText("6:30 AM").assertIsDisplayed()
     }
 
     @Test fun watchHealthSettingsNoLongerHasTheSmartAlarm() {
