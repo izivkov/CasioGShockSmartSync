@@ -38,7 +38,7 @@ class H5600SessionCacheTest {
         assertSame(merged, H5600Session.data)
         assertSame(merged, kept)
         assertEquals(1, pushed)
-        assertSame("it is in the library's cache, not in a cache of this object", merged, CachedIO.getOrNull<StepCounterData>("H5600_LIFELOG"))
+        assertSame("it is in the library's cache, not in a cache of this object", merged, cachedStepCounterData("H5600_LIFELOG"))
     }
 
     @Test fun theDayIsMergedBeforeItIsKept() = runBlocking<Unit> {
@@ -70,6 +70,6 @@ class H5600SessionCacheTest {
     @Test fun thereIsNoSecondCacheForTheWatch() {
         val session = File("src/main/java/org/avmedia/gshockGoogleSync/ui/health/H5600Session.kt").readText()
         assertFalse("a clock or a stored value of its own", "currentTimeMillis" in session || "StoredValue" in session)
-        assertTrue("CachedIO.put" in session && "CachedIO.getOrNull" in session)
+        assertTrue("CachedIO.put" in session && "cachedStepCounterData" in session)
     }
 }

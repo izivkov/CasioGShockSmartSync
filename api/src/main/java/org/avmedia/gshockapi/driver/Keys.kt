@@ -37,8 +37,13 @@ data class TimeSync(val timeZone: String, val timeMs: Long? = null, val offsetMs
 object Keys {
     val AUTO_LIGHT = Key.of<Boolean>("light.auto_light")
     val LIGHT_DURATION = Key.of<String>("light.duration")
+    val TIME_FORMAT = Key.of<String>("time.format")
+    /** Language of the weekday on the watch: english, spanish, french, german, italian, russian. */
+    val WEEKDAY_LANGUAGE = Key.of<String>("time.weekday_language")
     val LENGTH_UNIT = Key.of<String>("units.length")
     val STEP_REMINDER = Key.of<Boolean>("steps.reminder")
+    /** The hourly signal: a beep on the hour. Where the watch keeps it in its settings, not in an alarm slot. */
+    val HOURLY_SIGNAL = Key.of<Boolean>("sound.hourly_signal")
     val STEP_GOAL = Key.of<Int>("steps.goal")
     val HR_MEASUREMENT = Key.of<String>("hr.measurement")
     val SOUND_MODE = Key.of<String>("sound.mode")
@@ -59,8 +64,10 @@ object Keys {
     val NOTIFICATION_SOUND = Key.of<String>("notifications.sound")
     val NOTIFICATION_VIBRATION = Key.of<String>("notifications.vibration")
     val NOTIFICATION_PATTERN = Key.of<String>("notifications.pattern")
-    val NOTIFICATION_LANGUAGE = Key.of<Int>("notifications.language")
-    val NOTIFICATION_OFF_AT_NIGHT = Key.of<Int>("notifications.off_at_night")
+    /** Text direction of the notifications: left_to_right or right_to_left (Arabic). The id keeps its old name. */
+    val NOTIFICATION_LANGUAGE = Key.of<String>("notifications.language")
+    /** When the watch shows no notifications: always (never quiet), except_training, except_night, except_training_or_night, off. */
+    val NOTIFICATION_OFF_AT_NIGHT = Key.of<String>("notifications.off_at_night")
 
     // Code keys: settings whose layout a data file cannot say (the H5600 driver's code).
     /** Whole centimetres; the driver converts for a watch that counts in inches. */
@@ -130,6 +137,35 @@ object Keys {
 
     /** The button that started this connection, as its `IO.WatchButton` name (also [WatchEvent.ButtonPressed] at each connection). */
     val BUTTON = Key.of<String>("connection.button", writable = false)
+
+    // The GMW-B5000 family (gmw.json): its basic settings (0x13), its BLE settings (0x11) and its code keys.
+    /** Date order on the watch: mm_dd or dd_mm. */
+    val DATE_FORMAT = Key.of<String>("time.date_format")
+
+    /** Power saving on (true) or off. */
+    val POWER_SAVING = Key.of<Boolean>("power.saving_mode")
+
+    /** The button tone (the operation sound) on or off. */
+    val BUTTON_TONE = Key.of<Boolean>("sound.button_tone")
+
+    /** The watch's own scheduled time adjustment (it connects to sync the time) on or off. */
+    val TIME_ADJUSTMENT = Key.of<Boolean>("time.adjustment")
+
+    /** The minute of the hour of that scheduled connection, 0 to 59. */
+    val TIME_ADJUSTMENT_MINUTES = Key.of<Int>("time.adjustment_minutes")
+
+    /** Do not disturb on (true) or off (`Settings.DnD`): the ECB models (ecb.json), 0x13 byte 1 bit 0x40, set means off. */
+    val DO_NOT_DISTURB = Key.of<Boolean>("sound.do_not_disturb")
+
+    /** The watch's temperature sensor in degrees Celsius (`WatchApi.getWatchTemperature`). */
+    val TEMPERATURE = Key.of<Int>("watch.temperature", writable = false)
+
+    /** The watch's reminders (`WatchApi.getEventsFromWatch`, `WatchApi.setEvents`). */
+    @Suppress("UNCHECKED_CAST")
+    val REMINDERS: Key<List<org.avmedia.gshockapi.model.Event>> = Key("reminders", List::class.java as Class<List<org.avmedia.gshockapi.model.Event>>)
+
+    /** The font of the time display: standard or classic (the GMW-BZ5000, gmw-bz5000.json). */
+    val FONT = Key.of<String>("face.font")
 
     /** [WatchEvent.Data.kind] of a copy of a watch read ([org.avmedia.gshockapi.io.WatchDataTap.Read]). */
     const val WATCH_DATA = "watch_data"

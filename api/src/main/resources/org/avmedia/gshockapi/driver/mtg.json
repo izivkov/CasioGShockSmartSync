@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "kind": "watch-driver",
+  "id": "mtg",
+  "family": "mtg",
+  "title": "AnalogueProtocol family (MTG-B1000, MTG-B3000, MTG-B3100)",
+  "code_driver": "org.avmedia.gshockapi.driver.MtgDriver",
+  "about": "Every layout here is the one of the library's code for these models today (AnalogueProtocol on StandardProtocol, SettingsIO, TimeAdjustmentIO, AlarmsIO, WatchConditionIO, EventsIO, MtgB1000TimeIO), nothing more. Frame positions count the command code as byte 0. Every setting is written by read, change only its own bits, write, read back; on a frame the old code wrote itself the bytes are the same, bits the old code did not know stay as the watch has them instead of being cleared.",
+  "keeps_connection": false,
+  "models": [
+    { "name": "MTG-B1000", "note": "WatchInfo model MTG_B1000: 1 alarm, no hourly signal, 6 world cities, 3 DST states, 17-byte 0x13 frame." },
+    { "name": "MTG-B3000", "note": "WatchInfo model MTG_B3000: 1 alarm, 2 world cities, 1 DST state, 12-byte 0x13 frame without time format, date order, weekday language, auto light or power saving.",
+      "capabilities_remove": ["time.format", "time.date_format", "time.weekday_language", "light.auto_light", "power.saving_mode", "reminders"] },
+    { "name": "MTG-B3100", "note": "WatchInfo maps this name to model MTG_B3000.",
+      "capabilities_remove": ["time.format", "time.date_format", "time.weekday_language", "light.auto_light", "power.saving_mode", "reminders"] }
+  ],
+  "facts": {
+    "alarm_count": 1,
+    "world_cities": { "MTG-B1000": 6, "MTG-B3000": 2 },
+    "dst_states": { "MTG-B1000": 3, "MTG-B3000": 1 },
+    "battery": { "MTG-B1000": { "min": 9, "max": 19 }, "MTG-B3000": { "min": 0, "max": 100 } },
+    "light_durations": { "MTG-B1000": { "short": "2s", "long": "4s" }, "MTG-B3000": { "short": "1.5s", "long": "3s" } }
+  },
+  "capabilities": [
+    "time.sync", "time.home_time", "time.world_cities", "time.dst", "time.format", "time.date_format", "time.weekday_language",
+    "time.adjustment", "time.adjustment_minutes", "light.auto_light", "light.duration", "power.saving_mode", "sound.button_tone",
+    "alarms", "reminders", "battery.level", "watch.temperature", "connection.button"
+  ],
+  "code_only": {
+    "time.sync": "Time, DST and world cities as today's link time code writes them, then the second dial (21 00 01, 0x1D, 0x1E, 0x1F/0x24 written back, 21 01 01) by today's MtgB1000TimeIO.",
+    "time.home_time": "The home city, read with AnalogueProtocol's own home time read (0x24, city 0).",
+    "time.world_cities": "One world city per key (time.world_cities.0 up to the model's count), read with today's per-link time code.",
+    "time.dst": "The DST state answer per state (time.dst.0, and .2, .4 on the MTG-B1000), read with today's per-link time code.",
+    "sound.button_tone": "0x13 byte 1 bit 0x02 (set means off) and, in a 17-byte frame, byte 12 bit 0x04 (set means on): the old encoder writes both.",
+    "alarms": "The old decoder never reads the hourly chime bit on these models; the old writer never sets one_time on the first alarm.",
+    "reminders": "Titles (0x30 n) and times (0x31 n): today's reminder code (MTG-B1000 only).",
+    "battery.level": "0x28 (requested as 28 00 00), scaled by today's condition code.",
+    "watch.temperature": "0x28, by today's condition code.",
+    "connection.button": "The 0x10 answer of this connection: the button that started it."
+  },
+  "settings": [
+    { "key": "time.format", "type": "choice", "code": "0x13", "byte": 1, "mask": "0x01", "min_length": 6, "values": {"12h": 0, "24h": 1} },
+    { "key": "power.saving_mode", "type": "bool", "code": "0x13", "byte": 1, "mask": "0x10", "invert": true, "min_length": 6,
+      "note": "Set bit means off." },
+    { "key": "light.auto_light", "type": "bool", "code": "0x13", "byte": 1, "mask": "0x04", "invert": true, "min_length": 6,
+      "note": "Set bit means off." },
+    { "key": "light.duration", "type": "choice", "code": "0x13", "byte": 2, "mask": "0x01", "min_length": 6, "values": {"short": 0, "long": 1},
+      "note": "Short is 2 s (1.5 s on the MTG-B3000), long 4 s (3 s). The old encoder writes the whole byte (0 or 1); here only bit 0 changes." },
+    { "key": "time.date_format", "type": "choice", "code": "0x13", "byte": 4, "min_length": 6, "values": {"mm_dd": 0, "dd_mm": 1},
+      "note": "The old decoder reads any value but 1 as MM:DD; here another value is unknown and not written over." },
+    { "key": "time.weekday_language", "type": "choice", "code": "0x13", "byte": 5, "min_length": 6, "values": {"english": 0, "spanish": 1, "french": 2, "german": 3, "italian": 4, "russian": 5},
+      "note": "The old decoder reads an unknown value as English; here it is unknown and not written over." },
+    { "key": "time.adjustment", "type": "bool", "code": "0x11", "byte": 12, "mask": "0x80", "invert": true, "min_length": 14,
+      "note": "Set bit means off; bits 0 to 6 stay, as in the old encoder." },
+    { "key": "time.adjustment_minutes", "type": "uint", "code": "0x11", "byte": 13, "min_length": 14, "min": 0, "max": 59,
+      "note": "The old decoder reads a value over 59 as 30; here it is unknown." },
+    {
+      "key": "alarms",
+      "type": "records",
+      "record_size": 4,
+      "frames": [
+        { "code": "0x15", "offset": 1, "count": 1, "note": "The only alarm: the old code reads and writes 0x15 alone for an alarm count of 1." }
+      ],
+      "fields": [
+        { "name": "hourly_chime", "type": "bool", "byte": 0, "mask": "0x80" },
+        { "name": "enabled", "type": "bool", "byte": 0, "mask": "0x40" },
+        { "name": "one_time", "type": "bool", "byte": 0, "mask": "0x20" },
+        { "name": "hour", "type": "uint", "byte": 2, "max": 23 },
+        { "name": "minute", "type": "uint", "byte": 3, "max": 59 }
+      ],
+      "fixed": { "1": "0x40" },
+      "note": "As the old writer: the hourly chime bit as asked, one_time never on the first alarm (the driver's code). As the old decoder: the hourly chime always reads false (the driver's code)."
+    }
+  ]
+}

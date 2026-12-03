@@ -2,7 +2,6 @@ package org.avmedia.gshockapi.protocols
 
 import android.os.Build
 import androidx.annotation.RequiresApi
-import org.avmedia.gshockapi.io.ExerciseIO
 import org.avmedia.gshockapi.io.HomeTimeIOFunctional
 import org.avmedia.gshockapi.io.TimeAdjustmentInfo
 import org.avmedia.gshockapi.link.WatchLink
@@ -83,16 +82,10 @@ open class StandardProtocol : WatchProtocol {
         link.io.alarms.set(alarms)
     }
 
-    /** The exercise profile has only its single-watch adapter ([ExerciseIO]) so far. */
-    override suspend fun getExerciseProfile(link: WatchLink): ExerciseProfile {
-        singleWatchOnly(link, "The exercise profile")
-        return ExerciseIO.request()
-    }
+    /** The exercise profile, on this watch's own link ([org.avmedia.gshockapi.io.LinkExercise]). */
+    override suspend fun getExerciseProfile(link: WatchLink): ExerciseProfile = link.io.exercise.request()
 
-    override fun setExerciseProfile(link: WatchLink, profile: ExerciseProfile) {
-        singleWatchOnly(link, "The exercise profile")
-        ExerciseIO.set(profile)
-    }
+    override fun setExerciseProfile(link: WatchLink, profile: ExerciseProfile) = link.io.exercise.set(profile)
 
     override suspend fun getSettings(link: WatchLink): Settings {
         // Basic watch settings (0x13) only exist on watches that have them.

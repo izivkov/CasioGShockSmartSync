@@ -39,4 +39,40 @@ class NotificationFrameTest {
         assertEquals("20261103T080405", t)
         assertEquals(15, t.length)
     }
+
+    /** The watch gives its sizes in 0x3D 30 (40, 40, 40 and 250 bytes on the GBX-H5600): each field is cut to its size on whole characters. */
+    @Test fun eachFieldIsCutToTheWatchSizeOnWholeCharacters() {
+        assertEquals("abc", AppNotificationIOFunctional.cut("abc", 40))
+        assertEquals("x".repeat(40), AppNotificationIOFunctional.cut("x".repeat(45), 40))
+        // "één" is 5 bytes: 38 bytes hold 22 characters (37 bytes), not half an é.
+        val cut = AppNotificationIOFunctional.cut("één".repeat(13), 38)
+        assertEquals(37, cut.toByteArray(Charsets.UTF_8).size)
+        assertEquals("één".repeat(13).take(22), cut)
+        assertEquals("één".repeat(8), AppNotificationIOFunctional.cut("één".repeat(13), 40))
+        // A character of four bytes (two chars in Kotlin) is kept whole or left out.
+        assertEquals("a", AppNotificationIOFunctional.cut("a\uD83D\uDE00", 4))
+        assertEquals("a\uD83D\uDE00", AppNotificationIOFunctional.cut("a\uD83D\uDE00", 5))
+        val long = AppNotification(NotificationType.MESSAGE, "20261201T100500", "a".repeat(41), "t".repeat(60), "x".repeat(300), "s".repeat(50), id = 7)
+        val back = AppNotificationIO.decodeNotificationPacket(AppNotificationIO.encodeNotificationPacket(long))
+        assertEquals(listOf(40, 40, 40, 250), listOf(back.app.length, back.title.length, back.shortText.length, back.text.length))
+        val d = AppNotificationIOFunctional.describe(AppNotificationIOFunctional.xorEncodeBuffer(AppNotificationIO.encodeNotificationPacket(long), 0xFF))
+        assertTrue(d, !d.contains("over the watch's limit"))
+    }
+
+    /** One sent again after a new link goes back into the list without a pop-up: byte 5 is 0. */
+    @Test fun aSilentFrameHasNoAlertBit() {
+        val f = AppNotificationIO.encodeNotificationPacket(n(5).copy(alert = false))
+        assertEquals(listOf(5, 0, 0, 0, 0, 0), f.take(6).map { it.toInt() and 0xFF })
+        assertTrue(AppNotificationIOFunctional.describe(AppNotificationIOFunctional.xorEncodeBuffer(f, 0xFF)).contains("silent (0)"))
+    }
+
+    /** The delete frame: the id, event 2, 25 zero bytes (no alert, type 0, no time, four empty fields). */
+    @Test fun theDeleteFrameIsTheIdEventTwoAndZeros() {
+        val f = AppNotificationIOFunctional.encodeDeletePacket(0x01020304)
+        assertEquals(30, f.size)
+        assertEquals(listOf(4, 3, 2, 1, 2), f.take(5).map { it.toInt() and 0xFF })
+        assertTrue(f.drop(5).all { it.toInt() == 0 })
+        assertEquals("id 16909060, delete", AppNotificationIOFunctional.describe(AppNotificationIOFunctional.xorEncodeBuffer(f, 0xFF)))
+    }
+
 }

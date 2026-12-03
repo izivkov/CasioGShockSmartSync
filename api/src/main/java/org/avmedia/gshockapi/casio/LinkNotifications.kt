@@ -17,6 +17,19 @@ class LinkNotifications internal constructor(link: org.avmedia.gshockapi.link.Wa
     val gate: LinkNotificationGate = LinkNotificationGate()
 
     val sender: LinkNotificationSender = LinkNotificationSender(link, gate, busy)
+
+    /** Called when this link ended: what was sent on it is no longer on the watch. */
+    @Volatile var onLinkEnded: (() -> Unit)? = null
+
+    /**
+     * The link ended. The GBX-H5600 keeps its notification list only while the link lasts (its own app sends the
+     * current notifications again after every new link), so the count of what this link carried is said once here.
+     */
+    fun linkEnded() {
+        val n = sender.takeSentCount()
+        runCatching { onLinkEnded?.invoke() }
+        ConnectionKeepAlive.log("link ended, $n notification${if (n == 1) " was" else "s were"} sent since the last link" + if (n > 0) " (the watch's list is empty after a new link until they are sent again)" else "")
+    }
 }
 
 /**
@@ -25,6 +38,7 @@ class LinkNotifications internal constructor(link: org.avmedia.gshockapi.link.Wa
  */
 class LinkNotificationGate internal constructor() {
     companion object {
+
         /** Commands that stop the app from sending: pause (data transfer, setting operation, activity) and stop (switched off). */
         private val STOPPED = setOf(0x10, 0x11, 0x12, 0x20)
 
@@ -33,6 +47,12 @@ class LinkNotificationGate internal constructor() {
     }
 
     @Volatile private var command = -1
+
+    /**
+     * Called with each start command of the watch (`3D 00`, `01`, `02`: by the user, woke up, receiving again). The
+     * watch's own app sends its current notifications at each of them; the watch's list is empty after a new link.
+     */
+    @Volatile var onStart: ((Int) -> Unit)? = null
 
     @Volatile var mtu = 0
         private set
@@ -47,6 +67,7 @@ class LinkNotificationGate internal constructor() {
         val b = parseNotificationHex(data)
         val value = (b.getOrNull(1)?.toInt() ?: return) and 0xFF
         if (value in STARTED || value in STOPPED) command = value
+        if (value in STARTED) runCatching { onStart?.invoke(value) }
     }
 
     /** The `0x28` answer: the MTU is the 16 bit value at value index 4 and 5. */
@@ -103,6 +124,11 @@ class LinkNotificationSender internal constructor(
 
     @Volatile var holdPollMs = 500L
 
+    private val sentCount = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** How many texts went out since the last call (the link's count, taken when it ends). */
+    fun takeSentCount(): Int = sentCount.getAndSet(0)
+
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -127,10 +153,11 @@ class LinkNotificationSender internal constructor(
                 }
                 sent ?: NotificationSender.Outcome.WRITE_FAILED
             }
+            if (outcome == NotificationSender.Outcome.SENT) sentCount.incrementAndGet()
             ConnectionKeepAlive.log(
                 when (outcome) {
-                    NotificationSender.Outcome.SENT -> "notification text sent (${buffer.size} bytes)"
-                    NotificationSender.Outcome.HELD_TOO_LONG -> "notification text dropped: the watch did not allow it for ${holdLimitMs / 1000} s"
+                    NotificationSender.Outcome.SENT -> "notification text sent (${buffer.size} bytes): ${org.avmedia.gshockapi.io.AppNotificationIOFunctional.describe(buffer)}"
+                    NotificationSender.Outcome.HELD_TOO_LONG -> "notification text dropped: the watch did not allow it for ${holdLimitMs / 1000} s (${org.avmedia.gshockapi.io.AppNotificationIOFunctional.describe(buffer)})"
                     NotificationSender.Outcome.WRITE_FAILED -> "notification text dropped: a chunk write failed"
                     NotificationSender.Outcome.EMPTY -> "notification text dropped: empty"
                 },

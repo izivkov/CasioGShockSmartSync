@@ -128,10 +128,12 @@ class H5600Driver(file: DataFile) : DataDriver(file) {
      * [WatchEvent.Data] of kind [Keys.WATCH_DATA]) and, on the link, the button of each new connection and each workout.
      */
     override fun events(conn: WatchConnection): Flow<WatchEvent> {
+        val link = conn as? LinkConnection
+        // On a link: this watch's reads only (two watches of one model stay apart); else by model, as before.
         val reads = WatchDataTap.reads
-            .filter { DataFile.modelName(it.model.ifBlank { conn.name }) == DataFile.modelName(conn.name) }
+            .filter { if (link != null) it.watch == link.key else DataFile.modelName(it.model.ifBlank { conn.name }) == DataFile.modelName(conn.name) }
             .map { WatchEvent.Data(Keys.WATCH_DATA, it) }
-        val link = conn as? LinkConnection ?: return merge(super.events(conn), reads)
+        if (link == null) return merge(super.events(conn), reads)
         val buttons = conn.state.filter { it == LinkState.READY }.map { WatchEvent.ButtonPressed(link.button()) }
         val workouts = link.api.workouts.map { WatchEvent.Data("workout", it) }
         return merge(super.events(conn), buttons, workouts, reads)

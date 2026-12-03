@@ -89,7 +89,7 @@ class SetupFirstTest {
         receive("0x10 00 00 00 00 00 00 00 0E 00")
         receive("0x10 00 00 00 00 00 00 00 0E 00")
         val lines = TestLog.recentEvents()
-        assertTrue(lines.toString(), lines.any { it.endsWith("Connection kind 14: setup starts") })
+        assertTrue(lines.toString(), lines.any { it.endsWith("Connection kind 14: setup starts, 0x11, 0x3A and 0x3B are not written") })
         assertTrue(lines.toString(), lines.any { it.contains("setup skipped") })
     }
 }

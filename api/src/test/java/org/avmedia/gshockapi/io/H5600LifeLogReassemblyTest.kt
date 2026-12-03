@@ -2,6 +2,7 @@ package org.avmedia.gshockapi.io
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
@@ -84,5 +85,49 @@ class H5600LifeLogReassemblyTest {
 
         assertTrue(stream.isNotEmpty())
         assertTrue(stream.size < rec.announced.values.sum())
+    }
+
+    /** A copy of [notifications] with the bulk payload byte at [offset] (prefixes not counted) inverted. */
+    private fun flipped(notifications: List<ByteArray>, offset: Int): List<ByteArray> {
+        var left = offset
+        return notifications.map { n ->
+            val copy = n.copyOf()
+            if (n.size > 1 && n[0] == 0x05.toByte()) {
+                if (left in 0 until n.size - 1) copy[left + 1] = (copy[left + 1].toInt() xor 0xFF).toByte()
+                left -= n.size - 1
+            }
+            copy
+        }
+    }
+
+    @Test
+    fun everyChunkOfTheRecordedSessionHasAMatchingChecksum() {
+        val rec = recorded()
+        assertNull(H5600HealthDecoder.checksumFailure(rec.notifications, rec.announced))
+    }
+
+    @Test
+    fun oneChangedByteInTheHeaderChunkFailsTheChecksum() {
+        val rec = recorded()
+        assertEquals("LifeLog chunk 1 checksum mismatch", H5600HealthDecoder.checksumFailure(flipped(rec.notifications, 14), rec.announced))
+    }
+
+    @Test
+    fun oneChangedByteInALaterChunkFailsTheChecksumOfThatChunk() {
+        val rec = recorded()
+        // The header chunk is 20 bytes and its checksum 2: payload byte 30 is in chunk 2.
+        assertEquals("LifeLog chunk 2 checksum mismatch", H5600HealthDecoder.checksumFailure(flipped(rec.notifications, 30), rec.announced))
+        val total = rec.notifications.sumOf { if (it.size > 1 && it[0] == 0x05.toByte()) it.size - 1 else 0 }
+        val last = H5600HealthDecoder.checksumFailure(flipped(rec.notifications, total - 3), rec.announced)
+        assertNotNull(last)
+        assertTrue(last!!, Regex("LifeLog chunk \\d+ checksum mismatch").matches(last))
+        assertTrue("not the header chunk: $last", last != "LifeLog chunk 1 checksum mismatch")
+    }
+
+    @Test
+    fun aChangedChecksumByteFailsToo() {
+        val rec = recorded()
+        // Payload bytes 20 and 21 are the header chunk's checksum.
+        assertEquals("LifeLog chunk 1 checksum mismatch", H5600HealthDecoder.checksumFailure(flipped(rec.notifications, 21), rec.announced))
     }
 }

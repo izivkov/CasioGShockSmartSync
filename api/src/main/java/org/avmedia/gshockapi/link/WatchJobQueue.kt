@@ -40,6 +40,10 @@ class WatchJobQueue internal constructor(
         var granted = CompletableDeferred<Unit>()
         var started = false
 
+        /** How many jobs had got the link when this one was asked, and what it waited for (set at its first turn). */
+        var grantsAtAsk = 0L
+        var waited: JobWait? = null
+
         @Volatile var endReason: FailReason? = null
         var job: Job? = null
     }
@@ -60,6 +64,10 @@ class WatchJobQueue internal constructor(
     /** Until when a job that starts quiet waits ([JobSpec.settleMs] of the jobs that ended). */
     private var quietUntil = 0L
     private var quietTimerAt = 0L
+
+    /** How many first turns were given, and when the last job ended: what a job's wait was made of ([JobWait]). */
+    private var grants = 0L
+    private var lastEndMs = 0L
     private val _state = MutableStateFlow(initial)
 
     val state: StateFlow<LinkState> = _state
@@ -167,6 +175,7 @@ class WatchJobQueue internal constructor(
         // In the line before the job's coroutine runs: the order of asking is the order of running.
         synchronized(lock) {
             live += t
+            t.grantsAtAsk = grants
             t.round = roundLocked(t)
             enlistLocked(t)
         }
@@ -226,6 +235,11 @@ class WatchJobQueue internal constructor(
         }
         waiting.remove(next)
         holder = next
+        if (!next.started) {
+            val first = (grants - next.grantsAtAsk).toInt()
+            next.waited = JobWait(first, if (first > 0 && lastEndMs > 0L) (now - lastEndMs).coerceAtLeast(0L) else 0L)
+            grants++
+        }
         next.started = true
         servedRound[next.rank] = maxOf(servedRound[next.rank] ?: 0L, next.round)
         next.granted.complete(Unit)
@@ -247,6 +261,7 @@ class WatchJobQueue internal constructor(
 
     /** [t] ended: its settle starts now. */
     private fun release(t: Ticket) = synchronized(lock) {
+        if (t.started) lastEndMs = System.currentTimeMillis()
         if (t.started && t.spec.settleMs > 0) quietUntil = maxOf(quietUntil, System.currentTimeMillis() + t.spec.settleMs)
         if (holder === t) {
             holder = null
@@ -265,6 +280,8 @@ class WatchJobQueue internal constructor(
 
     private inner class TicketScope(private val t: Ticket) : JobScope {
         override val spec: JobSpec get() = t.spec
+
+        override val waited: JobWait? get() = synchronized(lock) { t.waited }
 
         override suspend fun exchange(handle: GetSetMode, data: ByteArray): Outcome {
             if (!synchronized(lock) { eligible(t) }) reacquire(t)

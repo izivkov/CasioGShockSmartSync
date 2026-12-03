@@ -163,16 +163,19 @@ class WatchApiTest {
         withTimeout(5_000) { read.await() }
     }
 
-    /** A step that only a single-watch adapter has never runs on a registry link: it would reach the single watch. */
-    @Test fun aSingleWatchOnlyStepRefusesARegistryLink(): Unit = runBlocking {
+    /** The exercise profile, once single-watch only, runs on a registry link: A's read writes on A and takes A's answer. */
+    @Test fun theExerciseProfileOfARunsOnA(): Unit = runBlocking {
         val gattA = FakeGatt()
+        val gattB = FakeGatt()
         val a = readyLink(links, "A", gattA)
-        try {
-            a.api.getExerciseProfile()
-            fail("the exercise profile ran on a registry link")
-        } catch (expected: UnsupportedOperationException) {
-            assertTrue(expected.message.orEmpty().contains("single-watch"))
-        }
-        assertEquals(emptyList<String>(), gattA.writes())
+        val b = readyLink(links, "B", gattB)
+        a.watchInfo.setNameAndModel("CASIO GW-B5600")
+        b.watchInfo.setNameAndModel("CASIO GW-B5600")
+        val profile = org.avmedia.gshockapi.model.ExerciseProfile(stepGoal = 8000, height = 180, weight = 75)
+        val read = async { a.api.getExerciseProfile() }
+        waitUntil("2D asked on A") { gattA.writes() == listOf("w 2D") }
+        val got = onlyAsAnswer(a, b, read, hexOf(org.avmedia.gshockapi.io.ExerciseIO.encode(profile)))
+        assertEquals(profile, got)
+        assertEquals(emptyList<String>(), gattB.writes())
     }
 }

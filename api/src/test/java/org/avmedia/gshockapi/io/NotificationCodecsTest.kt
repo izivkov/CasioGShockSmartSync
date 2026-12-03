@@ -81,49 +81,76 @@ class NotificationCodecsTest {
         assertEquals(15, NotificationSoundCodec.EVENTS.size)
     }
 
-    // 0x3D: command 0x30 as a read returns it; language 2; off at night 1; pop-up 1; unknown bytes 0xA5 and 0x5A.
-    private fun manager(cmd: Int = 0x30, lang: Int = 0b1111_1110, night: Int = 0b1111_1010, popUp: Int = 0xF1) =
+    // 0x3D: command 0x30 as a read returns it; direction 1 (right to left); quiet 2 (during training); pop-up 1; unknown bytes 0xA5 and 0x5A.
+    private fun manager(cmd: Int = 0x30, lang: Int = 0b1111_1101, night: Int = 0b1111_1010, popUp: Int = 0xF1) =
         frame(0x3D, cmd, lang, 0xA5, 0, 0, 0, night, 0, 0, 0, 0, 0, 0, 0x5A, 0, 0, popUp)
 
     @Test
-    fun parsesLanguageOffAtNightAndPopUp() {
+    fun parsesDirectionQuietAndPopUp() {
         val s = NotificationManagerCodec.parse(manager())!!
-        assertEquals(NotificationManagerCodec.Setting(2, 1, 1), s)
+        assertEquals(NotificationManagerCodec.Setting(1, 2, 1), s)
     }
 
     @Test
-    fun aLanguageChangeSetsCommand31AndTouchesOnlyItsBits() {
+    fun aDirectionChangeSetsCommand31AndTouchesOnlyItsBits() {
         val before = manager()
-        val after = NotificationManagerCodec.withLanguage(before, 3)!!
+        val after = NotificationManagerCodec.withTextDirection(before, 0)!!
         assertEquals(0x31, after[1].toInt())
-        assertEquals(0b1111_1111, after[2].toInt() and 0xFF)
-        assertEquals(NotificationManagerCodec.LANGUAGE_BYTES, changed(before, after))
-        assertEquals(3, NotificationManagerCodec.parse(after)!!.language)
-        assertEquals(1, NotificationManagerCodec.parse(after)!!.offAtNight)
+        assertEquals(0b1111_1100, after[2].toInt() and 0xFF)
+        assertEquals(NotificationManagerCodec.DIRECTION_BYTES, changed(before, after))
+        assertEquals(0, NotificationManagerCodec.parse(after)!!.direction)
+        assertEquals(2, NotificationManagerCodec.parse(after)!!.quiet)
     }
 
     @Test
-    fun anOffAtNightChangeSetsCommand32AndTouchesOnlyBitsOneAndTwo() {
+    fun aQuietChangeSetsCommand32AndTouchesOnlyBitsZeroToTwo() {
         val before = manager()
-        val after = NotificationManagerCodec.withOffAtNight(before, 2)!!
+        val after = NotificationManagerCodec.withQuiet(before, 7)!!
         assertEquals(0x32, after[1].toInt())
-        assertEquals(0b1111_1100, after[7].toInt() and 0xFF)
-        assertEquals(NotificationManagerCodec.NIGHT_BYTES, changed(before, after))
+        assertEquals(0b1111_1111, after[7].toInt() and 0xFF)
+        assertEquals(NotificationManagerCodec.QUIET_BYTES, changed(before, after))
+        assertEquals(0b1111_1100, NotificationManagerCodec.withQuiet(before, 4)!![7].toInt() and 0xFF)
+        assertEquals(0b1111_1000, NotificationManagerCodec.withQuiet(before, 0)!![7].toInt() and 0xFF)
+    }
+
+    @Test
+    fun everyKnownValueRoundTrips() {
+        for (d in NotificationManagerCodec.DIRECTIONS) for (q in NotificationManagerCodec.QUIET) {
+            val start = manager(lang = 0, night = 0)
+            val f = NotificationManagerCodec.withQuiet(NotificationManagerCodec.withTextDirection(start, d)!!, q)!!
+            val s = NotificationManagerCodec.parse(f)!!
+            assertEquals(d, s.direction)
+            assertEquals(q, s.quiet)
+        }
+    }
+
+    @Test
+    fun anUnknownValueIsReadButNeverWrittenOverAndLeavesTheOtherFieldWritable() {
+        val f = manager(lang = 0b1111_1110, night = 0b1111_1101) // direction 2, quiet 5: neither known
+        val s = NotificationManagerCodec.parse(f)!!
+        assertEquals(2, s.direction)
+        assertEquals(5, s.quiet)
+        assertNull(NotificationManagerCodec.withTextDirection(f, 0))
+        assertNull(NotificationManagerCodec.withQuiet(f, 0))
+        val g = manager(lang = 0b1111_1110) // direction 2, quiet known
+        assertEquals(0b1111_1111, NotificationManagerCodec.withQuiet(g, 7)!![7].toInt() and 0xFF)
     }
 
     @Test
     fun aValueTheWatchAlreadyHasIsNotAChangeAndKeepsTheReadCommand() {
         val before = manager()
-        assertArrayEquals(before, NotificationManagerCodec.withLanguage(before, 2))
-        assertArrayEquals(before, NotificationManagerCodec.withOffAtNight(before, 1))
+        assertArrayEquals(before, NotificationManagerCodec.withTextDirection(before, 1))
+        assertArrayEquals(before, NotificationManagerCodec.withQuiet(before, 2))
     }
 
     @Test
-    fun aShortOrForeignManagerFrameIsRefused() {
+    fun aShortOrForeignManagerFrameOrAnUnknownValueIsRefused() {
         assertNull(NotificationManagerCodec.parse(frame(0x3D, 0x30, 1, 2, 3)))
         assertNull(NotificationManagerCodec.parse(frame(0x42, *IntArray(17))))
-        assertNull(NotificationManagerCodec.withLanguage(manager(), 4))
-        assertFalse(NotificationManagerCodec.withLanguage(frame(0x3D, 1), 1) != null)
+        assertNull(NotificationManagerCodec.withTextDirection(manager(), 2))
+        assertNull(NotificationManagerCodec.withQuiet(manager(), 1))
+        assertNull(NotificationManagerCodec.withQuiet(manager(), 8))
+        assertFalse(NotificationManagerCodec.withTextDirection(frame(0x3D, 1), 1) != null)
     }
 
     // The checked write, with a fake watch that reports command 0x30 on every read, as the watch does.
@@ -143,20 +170,20 @@ class NotificationCodecsTest {
         val watch = Watch(manager())
         val original = manager()
         val result = SafeSettingWrite(watch::read, watch::write).update(
-            NotificationManagerCodec.CODE, NotificationManagerCodec.NIGHT_BYTES, NotificationManagerCodec::expectedBack,
-        ) { NotificationManagerCodec.withOffAtNight(it, 3) }
+            NotificationManagerCodec.CODE, NotificationManagerCodec.QUIET_BYTES, NotificationManagerCodec::expectedBack,
+        ) { NotificationManagerCodec.withQuiet(it, 6) }
         assertEquals(SettingWriteResult.Done, result)
         assertEquals(1, watch.writes.size)
         assertEquals(0x32, watch.writes[0][1].toInt())
-        for (i in original.indices) if (i !in NotificationManagerCodec.NIGHT_BYTES) assertEquals(original[i], watch.value[i])
+        for (i in original.indices) if (i !in NotificationManagerCodec.QUIET_BYTES) assertEquals(original[i], watch.value[i])
     }
 
     @Test
     fun anUnchangedManagerValueWritesNothing() = runBlocking {
         val watch = Watch(manager())
         val result = SafeSettingWrite(watch::read, watch::write).update(
-            NotificationManagerCodec.CODE, NotificationManagerCodec.LANGUAGE_BYTES, NotificationManagerCodec::expectedBack,
-        ) { NotificationManagerCodec.withLanguage(it, 2) }
+            NotificationManagerCodec.CODE, NotificationManagerCodec.DIRECTION_BYTES, NotificationManagerCodec::expectedBack,
+        ) { NotificationManagerCodec.withTextDirection(it, 1) }
         assertEquals(SettingWriteResult.Unchanged, result)
         assertTrue(watch.writes.isEmpty())
     }
@@ -178,7 +205,7 @@ class NotificationCodecsTest {
     @Test
     fun theRealNotificationManagerAnswerParses() {
         val real = "3D 30 00 02 01 00 03 00 2F 28 00 28 00 28 00 FA 00 00".split(' ').map { it.toInt(16).toByte() }.toByteArray()
-        assertEquals(true, NotificationManagerCodec.parse(real) != null)
+        assertEquals(NotificationManagerCodec.Setting(0, 0, 0), NotificationManagerCodec.parse(real)) // left to right, never quiet
         assertEquals(true, NotificationManagerCodec.parse(real.copyOf(17)) != null)
     }
 }

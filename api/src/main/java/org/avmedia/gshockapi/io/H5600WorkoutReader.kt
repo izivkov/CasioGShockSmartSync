@@ -264,6 +264,7 @@ class H5600WorkoutReader internal constructor(private val link: WatchLink) {
                 sink = { s -> store(s).also { ok -> if (ok) _workouts.emit(s) } },
                 blockCache = blockCache,
                 log = ::log,
+                watch = link.key,
             )
         }
         // In a job on the link: it gives way to a tap, a notification or a command after each block chain.

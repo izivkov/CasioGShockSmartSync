@@ -72,50 +72,58 @@ object NotificationSoundCodec {
 }
 
 /**
- * Notification manager (0x3D). Index 0: command (a read returns 0x30). Index 1 bits 0-1: language 1; index 2-5:
- * second language priorities; index 6 bits 1-2: off at night; index 16 bit 0: pop-up size. The app writes it only when
- * one of its own fields changes: the whole value back with index 0 = 0x31 (language) or 0x32 (off at night). A change
- * to the value the watch already has returns the frame unchanged, so nothing is written. The values' meanings are
- * not confirmed: they are shown as numbers.
+ * Notification manager (0x3D). Index 0: command (a read returns 0x30). Index 1 bits 0-1: text direction (0 left to
+ * right, 1 right to left for Arabic; 2 exists but no screen offers it; 3 undefined); index 2-5: CJK font order; index 6
+ * bits 0-2: when the watch is quiet (0 never, 2 during training, 4 at night, 6 both, 7 always: bit 0 is the main off
+ * switch); index 16 bit 0: pop-up size. The app writes it only when one of its own fields changes: the whole value
+ * back with index 0 = 0x31 (direction) or 0x32 (quiet times). A change to the value the watch already has returns the
+ * frame unchanged, so nothing is written. A field holding a value not in [DIRECTIONS] or [QUIET] is parsed as it is
+ * but never written over. Meanings from the vendor app; not tried on the watch.
  */
 object NotificationManagerCodec {
     const val CODE = 0x3D
-    /** Index 6 (off at night) is the last one needed; index 16 (pop-up size) is read when the answer has it (the GBX-H5600 sends 16 bytes after the 30, so it is there). */
+    /** Index 6 (quiet times) is the last one needed; index 16 (pop-up size) is read when the answer has it (the GBX-H5600 sends 16 bytes after the 30, so it is there). */
     private const val MIN_INDEX = 6
     const val READ_COMMAND = 0x30
-    const val LANGUAGE_CHANGED = 0x31
-    const val NIGHT_CHANGED = 0x32
+    const val DIRECTION_CHANGED = 0x31
+    const val QUIET_CHANGED = 0x32
 
-    data class Setting(val language: Int, val offAtNight: Int, val popUpSize: Int?)
+    /** The text directions that may be written: 0 left to right, 1 right to left. */
+    val DIRECTIONS: List<Int> = listOf(0, 1)
+
+    /** The quiet values that may be written: never, during training, at night, both, always (off). */
+    val QUIET: List<Int> = listOf(0, 2, 4, 6, 7)
+
+    data class Setting(val direction: Int, val quiet: Int, val popUpSize: Int?)
 
     fun parse(frame: ByteArray): Setting? {
         if (!Frame.hasIndex(frame, CODE, MIN_INDEX)) return null
-        val lang = (Frame.u8(frame, 1) ?: return null) and 3
-        val night = ((Frame.u8(frame, 6) ?: return null) shr 1) and 3
+        val direction = (Frame.u8(frame, 1) ?: return null) and 3
+        val quiet = (Frame.u8(frame, 6) ?: return null) and 7
         val popUp = Frame.u8(frame, 16)?.and(1)
-        return Setting(lang, night, popUp)
+        return Setting(direction, quiet, popUp)
     }
 
-    fun withLanguage(frame: ByteArray, language: Int): ByteArray? {
+    fun withTextDirection(frame: ByteArray, direction: Int): ByteArray? {
         val current = parse(frame) ?: return null
-        if (language !in 0..3) return null
-        if (language == current.language) return frame.copyOf()
+        if (direction !in DIRECTIONS || current.direction !in DIRECTIONS) return null
+        if (direction == current.direction) return frame.copyOf()
         val flags = Frame.u8(frame, 1) ?: return null
-        return Frame.withBytes(frame, mapOf(0 to LANGUAGE_CHANGED, 1 to ((flags and 3.inv()) or language)))
+        return Frame.withBytes(frame, mapOf(0 to DIRECTION_CHANGED, 1 to ((flags and 3.inv()) or direction)))
     }
 
-    fun withOffAtNight(frame: ByteArray, value: Int): ByteArray? {
+    fun withQuiet(frame: ByteArray, value: Int): ByteArray? {
         val current = parse(frame) ?: return null
-        if (value !in 0..3) return null
-        if (value == current.offAtNight) return frame.copyOf()
+        if (value !in QUIET || current.quiet !in QUIET) return null
+        if (value == current.quiet) return frame.copyOf()
         val flags = Frame.u8(frame, 6) ?: return null
-        return Frame.withBytes(frame, mapOf(0 to NIGHT_CHANGED, 6 to ((flags and 6.inv()) or (value shl 1))))
+        return Frame.withBytes(frame, mapOf(0 to QUIET_CHANGED, 6 to ((flags and 7.inv()) or value)))
     }
 
     /** What the watch returns after the write: the same value with the command byte it reports on a read. */
     fun expectedBack(before: ByteArray, written: ByteArray): ByteArray =
         written.copyOf().also { if (before.size > 1 && it.size > 1) it[1] = before[1] }
 
-    val LANGUAGE_BYTES: Set<Int> = setOf(1, 2)
-    val NIGHT_BYTES: Set<Int> = setOf(1, 7)
+    val DIRECTION_BYTES: Set<Int> = setOf(1, 2)
+    val QUIET_BYTES: Set<Int> = setOf(1, 7)
 }

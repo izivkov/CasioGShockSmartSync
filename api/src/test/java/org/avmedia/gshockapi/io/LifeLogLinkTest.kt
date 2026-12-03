@@ -14,8 +14,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Every background and Health screen read is a peek read, and the merged peek test did not echo
- * END, so the watch dropped the link about 16 s after the data. A read that was
+ * Every background and Health screen read is a peek read and ends like every other read. A read that was
  * still running when the link dropped ran its setup on the next link and took the init's 0x10 answer
  * (b, 15:42:33 to 15:42:35: "Timed out waiting for button info").
  */
@@ -44,10 +43,13 @@ class LifeLogLinkTest {
         H5600HealthIO.stepCounterSupported = { org.avmedia.gshockapi.WatchInfo.hasStepCounter }
     }
 
-    @Test fun aPeekReadEchoesEndLikeEveryRead() {
+    /** Every read ends the same way, peek or not: from 0.1.213 with the END echo again (0.1.210 to 0.1.212: the close sequence). */
+    @Test fun aPeekReadEndsLikeEveryRead() {
         for (peek in listOf(true, false)) {
-            val writes = endWrites(H5600HealthIO.syncFor(peek))
-            assertTrue("peek=$peek: END must be echoed, else the watch drops the link", writes.any { it.data.contentEquals(end) })
+            val sync = H5600HealthIO.syncFor(peek)
+            val writes = endWrites(sync)
+            assertTrue("peek=$peek: $writes", writes.any { it.data.contentEquals(end) })
+            assertTrue("peek=$peek", sync.isFinished)
         }
     }
 

@@ -74,6 +74,17 @@ class H5600DataFileTest {
         assertNull(dec(Keys.AUTO_LIGHT, frame(0x13, 1)))
     }
 
+    @Test fun timeFormatIsBitZeroOfTheFirstFlags() {
+        // As a GBX-H5600 sent it (auto light off, 24 hours, night 22:00 to 09:30).
+        val f = frame(0x13, 0x05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x16, 0, 0x09, 0x1E)
+        assertEquals("24h", dec(Keys.TIME_FORMAT, f))
+        val twelve = enc(Keys.TIME_FORMAT, f, "12h")!!
+        assertEquals(0x04, twelve[1].toInt())
+        assertEquals("12h", dec(Keys.TIME_FORMAT, twelve))
+        assertEquals(false, dec(Keys.AUTO_LIGHT, twelve))
+        assertArrayEquals(f, enc(Keys.TIME_FORMAT, twelve, "24h"))
+    }
+
     @Test fun unitAndStepReminderMatchTheBasicFieldsCodec() {
         for (flags in listOf(0b0010_0100, 0b0000_0010, 0b0000_0001, 0b0010_0111)) {
             val f = basic(flags)
@@ -167,23 +178,27 @@ class H5600DataFileTest {
         for (wire in listOf("15 40 40 07 1E", "15 40 40 01 00", "15 C0 40 17 3B", "15 00 40 06 00")) {
             val old = AlarmsIOFunctional.parseReceivedAlarms(wire, info).single()
             val new = DataDriver.slot(DataSettingCodec.decodeRecords(file.settings.getValue("alarms"), hex(wire))!!.single())
-            assertEquals(wire, AlarmSlot(old.hour, old.minute, old.enabled, old.oneTime, old.hasHourlyChime), new)
+            // The family keeps the hourly signal in 0x13 (sound.hourly_signal), not in an alarm: bit 0x80 is no field here.
+            assertEquals(wire, AlarmSlot(old.hour, old.minute, old.enabled, old.oneTime), new)
         }
         val second = "16 40 40 08 00 60 40 09 15 00 40 0A 1E"
         val old = AlarmsIOFunctional.parseReceivedAlarms(second, info)
         val new = DataSettingCodec.decodeRecords(file.settings.getValue("alarms"), hex(second))!!.map(DataDriver::slot)
-        assertEquals(old.map { AlarmSlot(it.hour, it.minute, it.enabled, it.oneTime, it.hasHourlyChime) }, new)
+        assertEquals(old.map { AlarmSlot(it.hour, it.minute, it.enabled, it.oneTime) }, new)
     }
 
     @Test fun alarmsEncodeAsTheAlarmWriter() {
         val spec = file.settings.getValue("alarms")
-        val alarms = listOf(Alarm(7, 30, true), Alarm(8, 0, true, oneTime = true), Alarm(9, 15, false), Alarm(10, 30, true, hasHourlyChime = true))
+        val alarms = listOf(Alarm(7, 30, true), Alarm(8, 0, true, oneTime = true), Alarm(9, 15, false), Alarm(10, 30, true))
         val first = DataSettingCodec.encodeRecords(spec, ByteArray(5).also { it[0] = 0x15 }, listOf(DataDriver.fields(slotOf(alarms[0]))))
         assertArrayEquals(AlarmsIO.fromJsonAlarmFirstAlarm(alarmJson(alarms[0])), first)
         val rest = DataSettingCodec.encodeRecords(spec, ByteArray(13).also { it[0] = 0x16 }, alarms.drop(1).map { DataDriver.fields(slotOf(it)) })
         val json = JSONArray().also { a -> alarms.forEach { a.put(alarmJson(it)) } }
         assertArrayEquals(AlarmsIO.fromJsonAlarmSecondaryAlarms(json), rest)
-        assertNull(DataSettingCodec.encodeRecords(spec, ByteArray(5).also { it[0] = 0x15 }, listOf(DataDriver.fields(AlarmSlot(24, 0, true)))))
+        assertNull(DataSettingCodec.encodeRecords(spec, ByteArray(5).also { it[0] = 0x15 }, listOf(DataDriver.fields(AlarmSlot(24, 0, true)))))        // A slot that asks for the hourly signal writes no bit for it, and a bit the watch has there stays.
+        val asked = DataSettingCodec.encodeRecords(spec, hex("15 80 40 07 1E"), listOf(DataDriver.fields(AlarmSlot(7, 30, true, hourlyChime = true))))
+        assertArrayEquals(hex("15 C0 40 07 1E"), asked)
+        assertArrayEquals(first, DataSettingCodec.encodeRecords(spec, ByteArray(5).also { it[0] = 0x15 }, listOf(DataDriver.fields(AlarmSlot(7, 30, true, hourlyChime = true)))))
     }
 
     private fun slotOf(a: Alarm) = AlarmSlot(a.hour, a.minute, a.enabled, a.oneTime, a.hasHourlyChime)

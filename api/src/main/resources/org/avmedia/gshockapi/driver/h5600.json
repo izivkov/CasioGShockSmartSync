@@ -7,7 +7,8 @@
   "code_driver": "org.avmedia.gshockapi.driver.H5600Driver",
   "about": "Frame positions count the command code as byte 0, as the requests and answers are on the wire. Every setting is written by read, change only its own bytes, write, read back. 'valid_with' names the settings of the same frame that must be readable too (when the frame has their bytes) before this one is read or written, as the frame's whole layout is checked today. 'verified': false means the layout is in the library code but the code itself says it is not confirmed on this family, or the value was not found in the code.",
   "models": [
-    { "name": "GBX-H5600", "module": "3586", "faces": 4, "capabilities_add": ["face.tide", "tide.send"] },
+    { "name": "GBX-H5600", "module": "3586", "faces": 4, "capabilities_add": ["face.tide", "tide.send"], "capabilities_remove": ["notifications.pattern", "time.weekday_language"],
+      "note": "Its 0x42 answer has no pattern byte. The weekday language byte of 0x13 is written but reads back as 0 (tried 2026-11-30)." },
     { "name": "DW-H5600", "module": "3516", "faces": 3 },
     { "name": "GM-H5600", "module": "3577", "faces": 3 },
     { "name": "GBD-H2000", "module": "3515", "faces": 3, "verified": false,
@@ -17,7 +18,7 @@
   ],
   "facts": {
     "alarm_count": 4,
-    "always_connected": true,
+    "always_connected": true, "keeps_connection": true,
     "battery": {
       "code": "0x28",
       "byte": 1,
@@ -30,7 +31,7 @@
     }
   },
   "capabilities": [
-    "light.auto_light", "light.duration", "units.length", "steps.reminder", "steps.goal", "sleep.night_start",
+    "light.auto_light", "light.duration", "time.format", "time.weekday_language", "units.length", "steps.reminder", "sound.hourly_signal", "steps.goal", "sleep.night_start",
     "sleep.night_end", "sleep.bedtime", "sleep.wake_up", "hr.measurement", "hr.max", "hr.resting",
     "fitness.vo2max", "fitness.training_background", "profile.height_cm", "profile.weight_kg", "profile.birth_date", "profile.sex",
     "sound.mode", "notifications.sound", "notifications.vibration", "notifications.pattern", "notifications.language", "notifications.off_at_night",
@@ -62,10 +63,17 @@
   "settings": [
     { "key": "light.auto_light", "type": "bool", "code": "0x13", "byte": 1, "mask": "0x04", "invert": true, "min_length": 3, "verified": false,
       "note": "Set bit means off. The library code says this polarity is not confirmed on this family." },
+    { "key": "time.format", "type": "choice", "code": "0x13", "byte": 1, "mask": "0x01", "min_length": 3, "values": {"12h": 0, "24h": 1}, "verified": false,
+      "note": "Bit 0 of the first flags byte, set for 24 hours, as on the other models' basic settings. Not yet checked by switching it on the watch." },
+    { "key": "time.weekday_language", "type": "choice", "code": "0x13", "byte": 5, "min_length": 6, "values": {"english": 0, "spanish": 1, "french": 2, "german": 3, "italian": 4, "russian": 5},
+      "valid_with": ["sleep.night_start", "sleep.night_end"], "verified": false,
+      "note": "The whole byte after the date order; the rest of the value is written back as read. Not yet tried on the watch." },
     { "key": "light.duration", "type": "choice", "code": "0x13", "byte": 2, "mask": "0x0F", "min_length": 3, "values": {"short": 0, "long": 1}, "write_over_unknown": true,
       "note": "Written over a nibble this file does not know (as the light codec does): only the nibble's own bits change." },
     { "key": "units.length", "type": "choice", "code": "0x13", "byte": 12, "mask": "0x01", "min_length": 17, "values": {"km": 0, "miles": 1}, "valid_with": ["sleep.night_start", "sleep.night_end"] },
     { "key": "steps.reminder", "type": "bool", "code": "0x13", "byte": 12, "mask": "0x02", "min_length": 17, "valid_with": ["sleep.night_start", "sleep.night_end"] },
+    { "key": "sound.hourly_signal", "type": "bool", "code": "0x13", "byte": 12, "mask": "0x20", "min_length": 17, "valid_with": ["sleep.night_start", "sleep.night_end"], "verified": false,
+      "note": "The hourly signal (a beep on the hour): bit 5 of the byte that holds the length unit and the step reminder. The family keeps it here, not in the first alarm (bit 0x80 of 0x15 is confirmed but reads back as 0 on the GBX-H5600). Not yet tried on the watch." },
     { "key": "sleep.night_start", "type": "time", "code": "0x13", "byte": 13, "min_length": 17, "valid_with": ["sleep.night_end"],
       "note": "The window the watch reads sleep in. Written alone; the end stays as it is, and must be readable." },
     { "key": "sleep.night_end", "type": "time", "code": "0x13", "byte": 15, "min_length": 17, "valid_with": ["sleep.night_start"] },
@@ -94,10 +102,10 @@
     { "key": "notifications.vibration", "type": "choice", "code": "0x42", "byte": 1, "mask": "0x0C", "min_length": 6, "values": {"off": 0, "custom_per_event": 1, "on": 2}, "valid_with": ["notifications.sound", "notifications.pattern"] },
     { "key": "notifications.pattern", "type": "choice", "code": "0x42", "byte": 6, "min_length": 7, "values": {"mute": 0, "pattern_a": 1, "pattern_b": 2, "pattern_c": 3}, "valid_with": ["notifications.sound", "notifications.vibration"],
       "note": "The GBX-H5600 answers without this byte: it has no pattern." },
-    { "key": "notifications.language", "type": "uint", "code": "0x3D", "byte": 2, "mask": "0x03", "min_length": 8, "min": 0, "max": 3, "command": {"byte": 1, "value": "0x31"}, "verified": false,
-      "note": "Read as 3D 30; written with byte 1 = 31 and only when it changes; the watch answers with byte 1 as before. The meaning of the values is not confirmed." },
-    { "key": "notifications.off_at_night", "type": "uint", "code": "0x3D", "byte": 7, "mask": "0x06", "min_length": 8, "min": 0, "max": 3, "command": {"byte": 1, "value": "0x32"}, "verified": false,
-      "note": "As notifications.language, with byte 1 = 32." },
+    { "key": "notifications.language", "type": "choice", "code": "0x3D", "byte": 2, "mask": "0x03", "min_length": 8, "values": {"left_to_right": 0, "right_to_left": 1}, "command": {"byte": 1, "value": "0x31"}, "verified": false,
+      "note": "Text direction (the id keeps its old name). 1 = right to left, for Arabic. 2 exists but the vendor app never offers it, 3 is undefined: both read as unknown and are not written over. Read as 3D 30; written with byte 1 = 31 and only when it changes; the watch answers with byte 1 as before. Meanings from the vendor app, not tried on the watch." },
+    { "key": "notifications.off_at_night", "type": "choice", "code": "0x3D", "byte": 7, "mask": "0x07", "min_length": 8, "values": {"always": 0, "except_training": 2, "except_night": 4, "except_training_or_night": 6, "off": 7}, "command": {"byte": 1, "value": "0x32"}, "verified": false,
+      "note": "When notifications are shown: bit 0 is the main off switch (the vendor app writes 7), bit 1 not during training, bit 2 not at night (the Nighttime window, sleep.night_start and sleep.night_end). Other values read as unknown and are not written over. Written as notifications.language, with byte 1 = 32. Not tried on the watch." },
     {
       "key": "alarms",
       "type": "records",
@@ -127,12 +135,6 @@
           "type": "bool",
           "byte": 0,
           "mask": "0x20"
-        },
-        {
-          "name": "hourly_chime",
-          "type": "bool",
-          "byte": 0,
-          "mask": "0x80"
         },
         {
           "name": "hour",

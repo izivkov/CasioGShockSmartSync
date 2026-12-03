@@ -28,6 +28,12 @@ This class is used during development to mock the GShock API.
 class GShockAPIMock(private val context: Context) : IGShockAPI {
     private val scope = CoroutineScope(Dispatchers.Default)
 
+    /** The mock's watches by address, each on a link of its own with a fake GATT ([MockWatches.add]). */
+    val watches: MockWatches = MockWatches()
+
+    /** The calls on the mock watch with [key] (its address), null until [MockWatches.add] made it. */
+    override fun watch(key: String): WatchApi? = watches.api(key)
+
     init {
         scope.launch {
             WatchInfo.setNameAndModel(getWatchName())
@@ -332,6 +338,11 @@ class GShockAPIMock(private val context: Context) : IGShockAPI {
         return org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT
     }
 
+    override fun onNotificationSignals(onStart: () -> Unit, onLinkEnded: () -> Unit) = Unit
+
+    override suspend fun deleteAppNotification(id: Int): org.avmedia.gshockapi.casio.NotificationSender.Outcome =
+        org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT
+
     override fun supportsAppNotifications(): Boolean {
         return true
     }
@@ -407,5 +418,93 @@ class GShockAPIMock(private val context: Context) : IGShockAPI {
 
     override fun isConnectedTo(address: String): Boolean {
         TODO("Not yet implemented")
+    }
+}
+
+/**
+ * Fake watches for an app's tests of several watches: each one is a link of its own (its own job queue, cache and
+ * answers), keyed by address, whose GATT records every frame and answers a read from its table of answers.
+ */
+@RequiresApi(Build.VERSION_CODES.O)
+class MockWatches(scope: CoroutineScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)) {
+    /** The links of the fake watches, by address (upper case). */
+    val links: org.avmedia.gshockapi.link.WatchLinks = org.avmedia.gshockapi.link.WatchLinks(scope)
+    private val scope = scope
+    private val gatts = java.util.concurrent.ConcurrentHashMap<String, MockWatchGatt>()
+
+    private fun key(address: String) = address.uppercase()
+
+    /**
+     * Adds (or replaces the answers of) the fake watch at [address] that advertises [name]; [answers]: the reply (as the
+     * manager logs it, "0x1D 00 01 ...") by the request's first bytes in hex ("1D00", "23"). Ready at once.
+     */
+    fun add(address: String, name: String = "CASIO GW-5600", answers: Map<String, String> = DEFAULT_ANSWERS): WatchApi {
+        val gatt = MockWatchGatt(scope, answers)
+        gatts[key(address)] = gatt
+        val link = links.open(key(address), gatt)
+        gatt.link = link
+        link.watchInfo.setNameAndModel(name)
+        link.watchInfo.setAddress(address)
+        link.onGattReady()
+        return link.api
+    }
+
+    /** The calls on the fake watch at [address]; null when there is none. */
+    fun api(address: String): WatchApi? = links.api(key(address))
+
+    /** Every frame written to the fake watch at [address], as "w 1D 00" lines. */
+    fun writes(address: String): List<String> = gatts[key(address)]?.writes.orEmpty().toList()
+
+    /** A notification the fake watch at [address] sends by itself ("0x10 ..."). */
+    fun send(address: String, hex: String) {
+        gatts[key(address)]?.deliver(hex)
+    }
+
+    /** Takes the fake watch at [address] away: its jobs end and its link is forgotten. */
+    fun remove(address: String) {
+        gatts.remove(key(address))
+        links.close(key(address))
+    }
+
+    companion object {
+        /** The DST and world city answers of the single-watch mock. */
+        val DEFAULT_ANSWERS: Map<String, String> = mapOf(
+            "1D00" to "0x1D 00 01 03 02 02 76 00 00 FF FF FF FF FF FF",
+            "1E00" to "0x1E 00 02 76 EC 04 01",
+            "1E01" to "0x1E 01 00 00 00 00 00",
+            "1F00" to "0x1F 00 54 4F 52 4F 4E 54 4F 00 00 00 00 00 00 00 00 00 00 00",
+            "1F01" to "0x1F 01 28 55 54 43 29 00 00 00 00 00 00 00 00 00 00 00 00 00",
+        )
+    }
+}
+
+/** The GATT of one fake watch: records each frame and answers a request it has an answer for, as its watch would. */
+@RequiresApi(Build.VERSION_CODES.O)
+class MockWatchGatt internal constructor(
+    private val scope: CoroutineScope,
+    private val answers: Map<String, String>,
+) : org.avmedia.gshockapi.link.LinkGatt {
+    @Volatile internal var link: org.avmedia.gshockapi.link.WatchLink? = null
+
+    val writes = java.util.concurrent.CopyOnWriteArrayList<String>()
+
+    override suspend fun write(channel: org.avmedia.gshockapi.casio.WatchChannel, frame: ByteArray): Boolean {
+        writes += "w " + frame.joinToString(" ") { "%02X".format(it) }
+        val hex = frame.joinToString("") { "%02X".format(it) }
+        answers.keys.filter { hex.startsWith(it.uppercase()) }.maxByOrNull { it.length }?.let { k ->
+            val reply = answers.getValue(k)
+            scope.launch {
+                delay(5)
+                deliver(reply)
+            }
+        }
+        return true
+    }
+
+    /** [hex] from this watch: to its link's frame sequencer and its dispatcher. */
+    fun deliver(hex: String) {
+        val l = link ?: return
+        l.onNotification(org.avmedia.gshockapi.casio.CasioConstants.CASIO_ALL_FEATURES_CHARACTERISTIC_UUID, hex.trim().split(' ').filter { it.isNotBlank() }.mapNotNull { it.removePrefix("0x").toIntOrNull(16)?.toByte() }.toByteArray())
+        l.dispatcher.onReceived(hex)
     }
 }

@@ -71,7 +71,8 @@ class H5600HealthDecoderTest {
         assertEquals(60, data.hourlyByHour[18])
         assertEquals(3, data.hourlyIntervals.size)
         assertEquals(1263, data.h5600?.energyKcal)
-        assertTrue(data.h5600?.energyIsProvisional == true)
+        // Energy slots are kcal x 128, each cut to whole kcal: 100, 200 and 300 are 0, 1 and 2.
+        assertEquals(3, data.h5600?.hourlyKcal?.get(18))
     }
 
     /** Hour 23 had 179 steps before 18:00: yesterday's late slots must not count as today's. */
@@ -111,12 +112,18 @@ class H5600HealthDecoderTest {
     @Test
     fun readsWatchConditionFlagsForLifeLogAndActivityLog() {
         val head = header(steps = 0, energy = 0)
-        val condition = byteArrayOf(0x28, 0x06, 0x1A, 0, 0, 0xFA.toByte(), 0, 0, 5, 1)
+        fun flags(condition: ByteArray) =
+            H5600HealthDecoder.decode(notifications(head), emptyMap(), zone, watchCondition = condition)
+                ?.h5600.let { it?.lifeLogPending to it?.activityLogPending }
+        fun flags(b7: Int, b8: Int, b9: Int) = flags(byteArrayOf(0x28, 0x06, 0x1A, 0, 0, 0xFA.toByte(), 0, b7.toByte(), b8.toByte(), b9.toByte()))
 
-        val data = H5600HealthDecoder.decode(notifications(head), emptyMap(), zone, watchCondition = condition)
-
-        assertEquals(true, data?.h5600?.lifeLogPending)
-        assertEquals(true, data?.h5600?.activityLogPending)
+        // b7 1 or 2: workouts wait; b9 bit 0: LifeLog waits; b8 (time, home, do not change) is neither.
+        assertEquals(true to true, flags(1, 0, 1))
+        assertEquals(false to true, flags(2, 0, 0))
+        assertEquals(false to false, flags(0, 4, 0))
+        assertEquals(false to false, flags(3, 7, 2))
+        assertEquals(true to false, flags(0, 0, 3))
+        assertEquals(null to null, flags(byteArrayOf(0x28, 6)))
     }
 
     @Test
@@ -124,6 +131,7 @@ class H5600HealthDecoderTest {
         // Values from the 2026-11-16 sync: walk 2932 s, bike 24 s, other 60 s, active 3016 s,
         // max 156, min 47, resting 62 bpm.
         val body = ByteArray(94)
+        body[15] = 0x62
         fun putHms(offset: Int, hours: Int, minutes: Int, seconds: Int) {
             body[offset] = hours.toByte()
             body[offset + 1] = minutes.toByte()
@@ -157,18 +165,18 @@ class H5600HealthDecoderTest {
 
     private fun bcd(value: Int): Byte = (((value / 10) shl 4) or (value % 10)).toByte()
 
-    /** A 0x5A record for 2026-11-26: score 54, fell asleep 03:04, woke up 08:59. */
+    /** A made-up 0x5A record for 2025-02-03: score 54, fell asleep 04:04 UTC, woke up 09:59 UTC. */
     private fun nightRecord(): ByteArray =
         ByteArray(55) { 0xFE.toByte() }.also { r ->
-            r[0] = bcd(26); r[1] = bcd(11); r[2] = bcd(26)
-            r[30] = 54; r[48] = 3; r[49] = 4; r[50] = 8; r[51] = 59
+            r[0] = bcd(25); r[1] = bcd(2); r[2] = bcd(3)
+            r[30] = 54; r[48] = 4; r[49] = 4; r[50] = 9; r[51] = 59
         }
 
-    /** A 0x53 record starting 2026-11-26 02:41:00: awake, then light 23 minutes later, deep at 03:34. */
+    /** A made-up 0x53 record starting 2025-02-03 03:41:00 UTC: awake, then light 23 minutes later, deep at 04:34. */
     private fun stageRecord(): ByteArray =
         ByteArray(2016).also { r ->
             val b = java.nio.ByteBuffer.wrap(r).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-            r[0] = bcd(26); r[1] = bcd(11); r[2] = bcd(26); r[3] = bcd(2); r[4] = bcd(41); r[5] = bcd(0)
+            r[0] = bcd(25); r[1] = bcd(2); r[2] = bcd(3); r[3] = bcd(3); r[4] = bcd(41); r[5] = bcd(0)
             val pairs = listOf(0 to -2, 1380 to -5, 3180 to -6)
             for (i in 0 until 250) {
                 val at = 8 + i * 8
@@ -188,10 +196,46 @@ class H5600HealthDecoderTest {
         val sleep = data.h5600!!.sleep!!
         assertEquals(54, sleep.night?.sleepScore)
         assertEquals(1, sleep.nights.size)
-        assertEquals(LocalDateTime.of(2026, 11, 26, 2, 41), sleep.stagesStart)
+        // The watch's UTC times come out in the read's zone (UTC-5 in February).
+        assertEquals(LocalDateTime.of(2025, 2, 2, 23, 4), sleep.night?.fellAsleep)
+        assertEquals(LocalDateTime.of(2025, 2, 3, 4, 59), sleep.night?.wokeUp)
+        // The stages count from the night's start, not from the stage record's own time (22:41).
+        assertEquals(LocalDateTime.of(2025, 2, 2, 23, 4), sleep.stagesStart)
         assertEquals(
-            listOf("awake" to LocalDateTime.of(2026, 11, 26, 2, 41), "light" to LocalDateTime.of(2026, 11, 26, 3, 4), "deep" to LocalDateTime.of(2026, 11, 26, 3, 34)),
+            listOf("awake" to LocalDateTime.of(2025, 2, 2, 23, 4), "light" to LocalDateTime.of(2025, 2, 2, 23, 27), "deep" to LocalDateTime.of(2025, 2, 2, 23, 57)),
             sleep.stages.map { it.stage to it.time },
         )
+    }
+    @Test
+    fun sectionsLineNamesTheSectionsTheConditionBytesAndTheNights() {
+        val night = frame(0x5A, listOf(nightRecord()))
+        val stages = frame(0x53, listOf(stageRecord()))
+        val steps = frame(0x50, listOf(record(10)))
+        val announced = linkedMapOf(0x5A to night.size, 0x53 to stages.size, 0x50 to steps.size)
+        val data = H5600HealthDecoder.decode(notifications(header(100, 10), night, stages, steps), announced, zone)!!
+        val tags = H5600HealthDecoder.sectionTags(data.raw!!, announced)
+        assertEquals(listOf(0x50, 0x53, 0x5A), tags)
+        val condition = ByteArray(10).also { it[8] = 0x04 }
+        assertEquals(
+            "LifeLog sections: 50 53 5A; 0x28 b7=00 b8=04 b9=00; nights 2025-02-03",
+            H5600HealthDecoder.sectionsLine(tags, condition, data.h5600!!.sleep!!.nights.map { it.date }),
+        )
+    }
+
+    @Test
+    fun sectionsLineWithoutAConditionAnswerOrSections() {
+        assertEquals("LifeLog sections: none; 0x28 b7=-- b8=-- b9=--", H5600HealthDecoder.sectionsLine(emptyList(), null))
+        assertEquals("LifeLog sections: 65 72; 0x28 b7=00 b8=01 b9=--", H5600HealthDecoder.sectionsLine(listOf(0x72, 0x65).sorted(), byteArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 1)))
+    }
+
+    /** The header's steps are a u32 at 14: a day above 65535 steps keeps its count. */
+    @Test
+    fun headerStepsAboveSixtyFiveThousandAreReadAsU32() {
+        val steps = 70_123 // 0x000111EB: low half 0x11EB, high half 0x0001
+        val head = header(steps = steps and 0xFFFF, energy = 900, stepsTail = le16(steps shr 16))
+        val data = H5600HealthDecoder.decode(notifications(head), emptyMap(), zone)
+        assertNotNull(data)
+        assertEquals(70_123, data!!.currentDaySteps)
+        assertTrue(data.warnings.none { it.contains("not reported") })
     }
 }

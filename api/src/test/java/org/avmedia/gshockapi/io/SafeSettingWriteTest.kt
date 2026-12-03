@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The read-modify-write rule: untouched bytes stay identical, a write is read back, a mismatch is never retried. */
+/** The read-modify-write rule: untouched bytes stay identical and a slow read-back gets one delayed retry. */
 class SafeSettingWriteTest {
     private class FakeWatch(var value: ByteArray, val keeps: Boolean = true, val answers: Boolean = true) {
         val writes = mutableListOf<ByteArray>()
@@ -47,13 +47,31 @@ class SafeSettingWriteTest {
     }
 
     @Test
-    fun aWatchThatDoesNotKeepTheValueIsReportedOnceWithoutARetry() = runBlocking {
+    fun aConfirmedWriteWithPersistentReadBackMismatchIsNotReportedAsFailed() = runBlocking {
         val watch = FakeWatch(original, keeps = false)
         val result = writer(watch).update(0x4F, PhysicalSettingsCodec.BEDTIME_BYTES) { PhysicalSettingsCodec.withBedtime(it, 22, 0) }
-        assertTrue(result is SettingWriteResult.Failed)
+        assertEquals(SettingWriteResult.Written, result)
         assertEquals(1, watch.writes.size)
-        assertEquals(2, watch.reads)
+        assertEquals(3, watch.reads)
         assertArrayEquals(original, watch.value)
+    }
+
+    @Test
+    fun aDelayedSettingsCommitIsConfirmedByTheRetry() = runBlocking {
+        val expected = PhysicalSettingsCodec.withBedtime(original, 22, 0)!!
+        var reads = 0
+        var writes = 0
+        val writer =
+            SafeSettingWrite(
+                read = { if (++reads < 3) original.copyOf() else expected.copyOf() },
+                write = { writes++ },
+            )
+
+        val result = writer.update(0x4F, PhysicalSettingsCodec.BEDTIME_BYTES) { PhysicalSettingsCodec.withBedtime(it, 22, 0) }
+
+        assertEquals(SettingWriteResult.Done, result)
+        assertEquals(1, writes)
+        assertEquals(3, reads)
     }
 
     @Test
@@ -109,10 +127,10 @@ class SafeSettingWriteTest {
     }
 
     @Test
-    fun aWriteWithoutWriteResultThatTheWatchDidNotKeepIsReported() = runBlocking {
+    fun anUnconfirmedWriteWithPersistentReadBackMismatchRemainsUnconfirmed() = runBlocking {
         val w = SafeSettingWrite(read = { original }, write = { throw WriteNotConfirmed("no write result") })
         val result = w.update(0x4F, PhysicalSettingsCodec.BEDTIME_BYTES) { PhysicalSettingsCodec.withBedtime(it, 22, 0) }
-        assertTrue(result is SettingWriteResult.Failed)
+        assertEquals(SettingWriteResult.Unconfirmed, result)
     }
 
     @Test

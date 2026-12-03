@@ -64,20 +64,21 @@ class OpenOnConnectTest {
 
     @Test
     fun theCauseIsTheKindTheLibraryReported() {
-        val kind = org.avmedia.gshockapi.casio.ConnectionSetup.lastKind
+        val setup = org.avmedia.gshockapi.casio.WatchLink.connection.setup
+        val kind = setup.lastKind
         try {
             BackgroundConnection.active = false
-            org.avmedia.gshockapi.casio.ConnectionSetup.lastKind = 14
+            setup.lastKind = 14
             assertEquals(ConnectionCause.WATCH, currentConnectionCause())
-            org.avmedia.gshockapi.casio.ConnectionSetup.lastKind = 13
+            setup.lastKind = 13
             assertEquals(ConnectionCause.WATCH, currentConnectionCause())
-            org.avmedia.gshockapi.casio.ConnectionSetup.lastKind = 10
+            setup.lastKind = 10
             assertEquals(ConnectionCause.USER, currentConnectionCause())
             BackgroundConnection.active = true
             assertEquals(ConnectionCause.BACKGROUND_READ, currentConnectionCause())
         } finally {
             BackgroundConnection.active = false
-            org.avmedia.gshockapi.casio.ConnectionSetup.lastKind = kind
+            setup.lastKind = kind
         }
     }
 }

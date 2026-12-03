@@ -26,6 +26,8 @@ data object WatchInfo {
         val address: String = "",
         val model: WatchModel = WatchModel.GENERIC,
         val info: ModelInfo = ModelInfo(model = WatchModel.GENERIC),
+        /** The faces of this watch ([faceCountFor] its name). */
+        val faceCount: Int = 0,
     )
 
     /** The one link's watch (the single-watch API). New code reads `link.watchInfo`. */
@@ -90,9 +92,6 @@ data object WatchInfo {
         @RequiresApi(Build.VERSION_CODES.O)
         get() = getState().info.alwaysConnected
     val findButtonUserDefined: Boolean
-        @RequiresApi(Build.VERSION_CODES.O)
-        get() = getState().info.findButtonUserDefined
-    val hasDoNotDisturb: Boolean
         @RequiresApi(Build.VERSION_CODES.O)
         get() = getState().info.findButtonUserDefined
     val hasPowerSavingMode: Boolean
@@ -230,6 +229,11 @@ data object WatchInfo {
         val batteryLevelLowerLimit: Int = 9,
         val batteryLevelUpperLimit: Int = 19,
         val alwaysConnected: Boolean = false,
+        /**
+         * The watch can hold a long connection (the H5600 family): it may be kept connected. False for a short-link
+         * watch, which connects on its button or its scheduled time sync and lets go: never held in a long connection.
+         */
+        val keepsConnection: Boolean = false,
         val findButtonUserDefined: Boolean = false,
         val hasPowerSavingMode: Boolean = true,
         val chimeInSettings: Boolean = false,
@@ -405,7 +409,7 @@ data object WatchInfo {
                 shortLightDuration = "1.5s", longLightDuration = "5s",
                 // 0x28 index 0 is a battery step 0..6 (the HA sensor's source): shown on the main screen as step * 100 / 6.
                 hasBatteryLevel = true, batteryLevelLowerLimit = 0, batteryLevelUpperLimit = 6,
-                alwaysConnected = true, hasDateFormat = false,
+                alwaysConnected = true, keepsConnection = true, hasDateFormat = false,
                 weekLanguageSupported = false,
                 hasStepCounter = true,
                 // Module 3516 (DW-H5600) user manual: faces 1 to 3. Module 3586 (GBX-H5600) adds face 4, see facesByName.
@@ -738,6 +742,10 @@ data object WatchInfo {
     /** True when [name] is a model of the table (an exact name, as [resolvedFor] matches it). */
     internal fun knows(name: String): Boolean = modelNameOf(name) in exactModelMap
 
+    /** Whether the watch named [name] can hold a long connection ([ModelInfo.keepsConnection]): the H5600 family. */
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun keepsConnection(name: String): Boolean = name.isNotBlank() && resolveModelInfo(resolveModel(name)).keepsConnection
+
     /** The model attributes a device name resolves to; for tests. */
     @RequiresApi(Build.VERSION_CODES.O)
     internal fun infoFor(name: String): ModelInfo = resolveModelInfo(resolveModel(name))
@@ -779,7 +787,7 @@ data object WatchInfo {
         val shortName = deriveShortName(name)
         val model = resolveModel(name)
         val info = resolveModelInfo(model)
-        return State(name = name, shortName = shortName, model = model, info = info)
+        return State(name = name, shortName = shortName, model = model, info = info, faceCount = faceCountFor(name))
     }
 
     // =========================================================================
@@ -789,13 +797,13 @@ data object WatchInfo {
     @RequiresApi(Build.VERSION_CODES.O)
     fun setNameAndModel(name: String) {
         one.setNameAndModel(name)
-        ProgressEvents.onNext("DeviceName", one.name)
+        ProgressEvents.onNext("DeviceName", one.name, one.address.ifEmpty { null })
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun setAddress(address: String) {
         one.setAddress(address)
-        ProgressEvents.onNext("DeviceAddress", address)
+        ProgressEvents.onNext("DeviceAddress", address, address)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)

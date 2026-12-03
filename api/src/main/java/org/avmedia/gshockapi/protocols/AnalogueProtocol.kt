@@ -3,7 +3,6 @@ package org.avmedia.gshockapi.protocols
 import android.os.Build
 import androidx.annotation.RequiresApi
 import org.avmedia.gshockapi.io.HomeTimeIOFunctional
-import org.avmedia.gshockapi.io.MtgB1000TimeIO
 import org.avmedia.gshockapi.link.WatchLink
 import org.avmedia.gshockapi.utils.Utils
 
@@ -62,9 +61,8 @@ object AnalogueProtocol : StandardProtocol() {
         }
 
         if (link.watchInfo.info.hasSecondDial) {
-            // The MTG-B1000 second dial has only its single-watch adapter so far.
-            singleWatchOnly(link, "The second dial")
-            MtgB1000TimeIO.setSecondDial()
+            // The MTG-B1000 second dial: its reads and writes on this watch's own link.
+            link.io.setSecondDial()
         }
     }
 

@@ -46,6 +46,35 @@ class NotificationLinkDropTest {
         }
     }
 
+    /** The watch's start commands (3D 00, 01, 02) are handed on: the app sends its notifications again there. A pause or our own read's answer is not one. */
+    @Test fun aStartCommandOfTheWatchIsHandedOn(): Unit = runBlocking {
+        val link = readyLink(links, "S", FakeGatt())
+        val starts = mutableListOf<Int>()
+        link.notifications.gate.onStart = { starts += it }
+        listOf("3D 11 00 02", "3D 30 00 02 01 00 03 00 2F 28", "3D 01 00 02", "3D 10", "3D 02", "3D 00", "3D 20").forEach(link.notifications.gate::onManager)
+        assertEquals(listOf(1, 2, 0), starts)
+    }
+
+    /** A link that ends says how many texts it carried: the watch's list is empty after the next link. */
+    @Test fun theLinkEndSaysHowManyTextsItCarried(): Unit = runBlocking {
+        val gatt = FakeGatt()
+        val link = readyLink(links, "N", gatt)
+        link.notifications.sender.holdPollMs = 5
+        TestLog.clear()
+        withTimeout(10_000) { link.notifications.sender.send(ByteArray(10)).await() }
+        withTimeout(10_000) { link.notifications.sender.send(ByteArray(12)).await() }
+        var ended = 0
+        link.notifications.onLinkEnded = { ended++ }
+        link.onGattLost()
+        assertEquals(1, ended)
+        val lines = TestLog.recentEvents()
+        assertTrue(lines.toString(), lines.any { it.contains("link ended, 2 notifications were sent since the last link") })
+        TestLog.clear()
+        link.onGattReady().await()
+        link.onGattLost()
+        assertTrue(TestLog.recentEvents().toString(), TestLog.recentEvents().any { it.contains("link ended, 0 notifications were sent since the last link") })
+    }
+
     @Test fun aDropAfterTheFirstChunkSendsTheWholeTextOnceMoreOnTheNextLink(): Unit = runBlocking {
         val gatt = FakeGatt()
         val link = readyLink(links, "A", gatt)
@@ -62,7 +91,7 @@ class NotificationLinkDropTest {
         assertEquals("the text on the new link is the whole text", text.toList(), sent)
         val lines = TestLog.recentEvents()
         assertTrue(lines.toString(), lines.any { it.endsWith("notification text: the link dropped between two chunks, the whole text is sent once more") })
-        assertTrue(lines.toString(), lines.any { it.endsWith("notification text sent (50 bytes)") })
+        assertTrue(lines.toString(), lines.any { it.contains("notification text sent (50 bytes)") })
     }
 
     @Test fun aSecondDropDropsTheTextAndSaysSo(): Unit = runBlocking {

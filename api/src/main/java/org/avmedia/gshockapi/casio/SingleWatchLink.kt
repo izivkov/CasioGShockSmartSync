@@ -23,11 +23,38 @@ import org.avmedia.gshockapi.link.NoGatt
  */
 @Deprecated("Single-watch adapter: take a link from WatchLinks and submit jobs to it.")
 object WatchLink {
-    /** Ready from the start: until the connection code reports the link's state, the manager waits for the watch itself. */
-    val link: org.avmedia.gshockapi.link.WatchLink =
+    /**
+     * The first link: the connection gives it to a watch whenever no other watch holds it. Ready from the start: until
+     * the connection code reports the link's state, the manager waits for the watch itself.
+     */
+    val single: org.avmedia.gshockapi.link.WatchLink =
         org.avmedia.gshockapi.link.WatchLink("single", NoGatt, CoroutineScope(SupervisorJob() + Dispatchers.IO), LinkState.READY).also {
             singleWatchHooks(it)
+            // No registry tracks it: the drivers never run on the single-watch link.
+            it.tracked = false
         }
+
+    /**
+     * The link every single-watch call runs on: always [single], the one watch of the single-watch API. The watches of
+     * the registry ([org.avmedia.gshockapi.link.WatchLinks]) are never reached from here.
+     */
+    val link: org.avmedia.gshockapi.link.WatchLink get() = single
+
+    private val delivering = ThreadLocal<org.avmedia.gshockapi.link.WatchLink?>()
+
+    /** Runs [block] (a notification's delivery) as one of [of]'s watch: the dispatcher routes it to that link. */
+    fun <T> deliveringFor(of: org.avmedia.gshockapi.link.WatchLink, block: () -> T): T {
+        val before = delivering.get()
+        delivering.set(of)
+        try {
+            return block()
+        } finally {
+            delivering.set(before)
+        }
+    }
+
+    /** The link whose notification is being delivered on this thread, else [single]. */
+    fun receiving(): org.avmedia.gshockapi.link.WatchLink = delivering.get() ?: single
 
     /**
      * The connection setup and keep-alive of the one link, for the single-watch code that is not per link yet (the
@@ -60,9 +87,6 @@ object WatchLink {
 
     /** The public calls on the one link, for the deprecated single-watch [org.avmedia.gshockapi.GShockAPI] calls. */
     val api: org.avmedia.gshockapi.WatchApi get() = link.api
-
-    /** The one link as a driver's connection, for [org.avmedia.gshockapi.driver.Drivers.bindCurrent]. */
-    val driverConnection: org.avmedia.gshockapi.driver.LinkConnection get() = org.avmedia.gshockapi.driver.LinkConnection(link)
 
     /** True for the one link: the steps that only a single-watch adapter has run on it alone. */
     fun isTheOne(other: org.avmedia.gshockapi.link.WatchLink): Boolean = other === link

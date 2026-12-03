@@ -108,6 +108,24 @@ object DataSettingCodec {
     fun touchedRecords(spec: SettingSpec, code: Int): Set<Int> =
         spec.frames.firstOrNull { it.code == code }?.let { rf -> (rf.offset until rf.offset + rf.count * spec.recordSize).toSet() }.orEmpty()
 
+    /** The frame bytes of the [SettingSpec.fixed] bytes of every record slot of [code]. */
+    fun fixedRecordBytes(spec: SettingSpec, code: Int): Set<Int> =
+        spec.frames.firstOrNull { it.code == code }?.let { rf ->
+            (0 until rf.count).flatMap { i -> spec.fixed.keys.map { rf.offset + i * spec.recordSize + it } }.toSet()
+        }.orEmpty()
+
+    /** The read-back check of a records frame of [code]: the whole frame equal except the fixed bytes of its slots. */
+    fun recordsMatch(spec: SettingSpec, code: Int): (ByteArray, ByteArray) -> Boolean {
+        val ignored = fixedRecordBytes(spec, code)
+        return { back, expected -> back.size == expected.size && back.indices.all { it in ignored || back[it] == expected[it] } }
+    }
+
+    /** [frame]'s first records already hold the fields of [records]. */
+    fun sameRecords(spec: SettingSpec, frame: ByteArray, records: List<Map<String, Any>>): Boolean {
+        val current = decodeRecords(spec, frame) ?: return false
+        return records.size <= current.size && records.indices.all { i -> spec.fields.all { f -> current[i][f.name] == records[i][f.name] } }
+    }
+
     /** The records of one frame of [spec] as field maps; null when [frame] is not one of its frames. */
     fun decodeRecords(spec: SettingSpec, frame: ByteArray): List<Map<String, Any>>? {
         val rf = spec.frames.firstOrNull { frame.isNotEmpty() && it.code == (frame[0].toInt() and 0xFF) } ?: return null

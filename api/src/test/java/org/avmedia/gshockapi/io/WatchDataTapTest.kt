@@ -27,10 +27,24 @@ class WatchDataTapTest {
     }
 
     @Test fun theConditionFlags() {
-        val f = WatchDataTap.conditionFlags(byteArrayOf(0x28, 5, 21, 0, 0, 0, 0, 1, 1, 0))
+        val f = WatchDataTap.conditionFlags(byteArrayOf(0x28, 5, 21, 0, 0, 0, 0, 1, 4, 0))
         assertEquals(1, f["workoutFlag"])
         assertEquals(true, f["activityLogPending"])
         assertEquals(false, f["lifeLogPending"])
+        assertEquals(true, f["noChange"])
+        // b8 alone is no activity log; b9 is bit 0 only.
+        val g = WatchDataTap.conditionFlags(byteArrayOf(0x28, 5, 21, 0, 0, 0, 0, 0, 1, 2))
+        assertEquals(false, g["activityLogPending"])
+        assertEquals(false, g["lifeLogPending"])
+        assertEquals(false, g["noChange"])
         assertTrue(WatchDataTap.conditionFlags(byteArrayOf(0x28)).values.all { it == null })
+    }
+
+    @Test fun anUnaskedConditionIsANotice() {
+        WatchDataTap.sink = { got += it }
+        WatchDataTap.notice("DW-H5600", "AA", byteArrayOf(0x28, 5, 21, 0, 0, 0, 0, 0, 0, 1))
+        assertEquals("notice", got.single().kind)
+        assertEquals(0x28, got.single().code)
+        assertEquals(true, (got.single().decoded as Map<*, *>)["lifeLogPending"])
     }
 }

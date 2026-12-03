@@ -1,6 +1,7 @@
 package org.avmedia.gshockapi.io
 
 import java.time.LocalDate
+import java.time.LocalTime
 import org.avmedia.gshockapi.model.CardioStatus
 
 /**
@@ -10,6 +11,8 @@ import org.avmedia.gshockapi.model.CardioStatus
  */
 object H5600CurrentValues {
     const val TAG_CARDIO = 0x5B
+    const val TAG_STEP_REMINDERS = 0x61
+    private const val STEP_REMINDER_SLOTS = 24
 
     /** Content bytes after the tag. 0x61 is 24 times 2 BCD bytes plus one padding byte. */
     private val GROUP_BYTES = mapOf(0x5D to 4, 0x5C to 10, TAG_CARDIO to 9, 0x60 to 4, 0x62 to 21, 0x61 to 49, 0x5E to 6)
@@ -34,4 +37,24 @@ object H5600CurrentValues {
         val at = groups(body)[TAG_CARDIO] ?: return null
         return H5600BodyDecoder.cardioBlock(body, at, date)
     }
+
+    /** The times the watch gave its step reminder today (group 0x61, watch local time), in order; empty without the group. */
+    fun stepReminders(body: ByteArray?): List<LocalTime> {
+        if (body == null) return emptyList()
+        val at = groups(body)[TAG_STEP_REMINDERS] ?: return emptyList()
+        return reminderTimes(body, at)
+    }
+
+    /**
+     * Up to 24 (hour, minute) BCD pairs from [at]; a pair that is no time (a no-data mark) is left out. Shared with the
+     * closed days of section 0x63, whose record holds the same group.
+     */
+    internal fun reminderTimes(bytes: ByteArray, at: Int): List<LocalTime> =
+        (0 until STEP_REMINDER_SLOTS).mapNotNull { i ->
+            val p = at + i * 2
+            if (p + 1 >= bytes.size) return@mapNotNull null
+            val hour = Bcd.byte(bytes[p]) ?: return@mapNotNull null
+            val minute = Bcd.byte(bytes[p + 1]) ?: return@mapNotNull null
+            if (hour < 24 && minute < 60) LocalTime.of(hour, minute) else null
+        }.distinct().sorted()
 }

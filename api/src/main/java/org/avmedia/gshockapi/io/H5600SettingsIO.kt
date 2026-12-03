@@ -2,9 +2,11 @@ package org.avmedia.gshockapi.io
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import org.avmedia.gshockapi.model.Settings
 import org.avmedia.gshockapi.model.SmartAlarm
 import org.avmedia.gshockapi.model.SoundMode
 import org.avmedia.gshockapi.model.WatchFaceItem
+import org.json.JSONObject
 
 /**
  * DW-H5600 (module 3516 family) settings decoded from the official app's BLE traffic.
@@ -24,6 +26,9 @@ object H5600SettingsIO {
     const val SOUND_MODE_CODE = LinkH5600Settings.SOUND_MODE_CODE
     const val WATCH_FACE_CODE = LinkH5600Settings.WATCH_FACE_CODE
     const val SMART_ALARM_CODE = LinkH5600Settings.SMART_ALARM_CODE
+
+    /** CASIO_SETTING_FOR_BASIC: time format, light, tone, vibration, chime, do not disturb, power saving. */
+    const val BASIC_SETTINGS_CODE = LinkH5600Settings.BASIC_SETTINGS_CODE
 
     /** CASIO_CURRENT_TIME_MANAGER. The official app requests it after connecting and writes the reply back. */
     const val TIME_MANAGER_CODE = LinkH5600Settings.TIME_MANAGER_CODE
@@ -108,4 +113,12 @@ object H5600SettingsIO {
 
     /** Writes the smart-alarm slot; other flag bits read from the watch are kept. */
     suspend fun setSmartAlarm(a: SmartAlarm) = one.setSmartAlarm(a)
+
+    // ---- Basic settings (0x13) ----
+
+    /** Reads the basic settings packet and decodes it with the decoder every watch uses. Throws when the watch does not answer. */
+    suspend fun getBasicSettings(): Settings = one.getBasicSettings()
+
+    /** Writes the fields of [settings] into the basic settings packet; only the bits the settings model owns change. */
+    suspend fun setBasicSettings(settings: JSONObject) = one.setBasicSettings(settings)
 }

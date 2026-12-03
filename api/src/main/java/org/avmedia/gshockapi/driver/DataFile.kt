@@ -5,7 +5,10 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
 /** One model a data file matches, by its exact name (the advertised name without "CASIO "). */
-data class ModelEntry(val name: String, val faces: Int?, val capabilitiesAdd: Set<String>)
+data class ModelEntry(val name: String, val faces: Int?, val capabilitiesAdd: Set<String>, val capabilitiesRemove: Set<String> = emptySet()) {
+    /** The family's capabilities for this model: plus its extras, minus what it lacks. */
+    fun capabilities(family: Set<String>): Set<String> = family + capabilitiesAdd - capabilitiesRemove
+}
 
 /** One field of a record (an alarm slot): [byte] counts from the record start. */
 data class RecordField(val name: String, val type: String, val byte: Int, val mask: Int, val max: Int?)
@@ -64,6 +67,11 @@ data class DataFile(
     val models: List<ModelEntry>,
     val capabilities: Set<String>,
     val settings: Map<String, SettingSpec>,
+    /**
+     * The watch stays connected (true) or connects briefly when it asks (false), from `keeps_connection`; a file
+     * without it: true for the h5600 family only.
+     */
+    val keepsConnection: Boolean = family == "h5600",
 ) {
     fun model(advertisedName: String): ModelEntry? = models.firstOrNull { it.name == modelName(advertisedName) }
 
@@ -118,10 +126,11 @@ data class DataFile(
                 codeDriver = root.str("code_driver"),
                 models = root.getAsJsonArray("models").map { m ->
                     val o = m.asJsonObject
-                    ModelEntry(o.str("name")!!, o.int("faces"), o.strings("capabilities_add").toSet())
+                    ModelEntry(o.str("name")!!, o.int("faces"), o.strings("capabilities_add").toSet(), o.strings("capabilities_remove").toSet())
                 },
                 capabilities = root.strings("capabilities").toSet(),
                 settings = root.getAsJsonArray("settings").map { setting(it.asJsonObject) }.associateBy { it.key },
+                keepsConnection = root.get("keeps_connection")?.asBoolean ?: (root.str("family") == "h5600"),
             )
         }
 

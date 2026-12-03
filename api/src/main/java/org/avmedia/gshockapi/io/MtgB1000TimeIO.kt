@@ -48,40 +48,45 @@ object MtgB1000TimeIO {
      * analogue dial syncs to the second world city.
      */
     @RequiresApi(Build.VERSION_CODES.O)
-    suspend fun setSecondDial() {
+    @Suppress("DEPRECATION")
+    suspend fun setSecondDial() = setSecondDial(org.avmedia.gshockapi.casio.WatchLink.single)
+
+    /** The second-dial sequence on [link]'s watch: its own reads and writes, on its own link. */
+    @RequiresApi(Build.VERSION_CODES.O)
+    suspend fun setSecondDial(link: org.avmedia.gshockapi.link.WatchLink) {
         try {
-            Timber.i("MtgB1000TimeIO: starting second dial sequence")
+            Timber.i("MtgB1000TimeIO: starting second dial sequence (${link.key})")
 
             // ResetSequence start
-            IO.writeCmd(GetSetMode.SET, RESET_SEQUENCE_START)
+            link.command(GetSetMode.SET, RESET_SEQUENCE_START)
             Timber.i("ResetSequence start (210001)")
 
             // Read and write back DST watch state (0x1d)
-            val dstData = DstWatchStateIO.request(IO.DstState.ZERO)
-            val dstBytes = IOFunctional.toCasioCmd(dstData)
-            IO.writeCmd(GetSetMode.SET, dstBytes)
+            val dstData = link.time.requestDstWatchState(IO.DstState.ZERO)
+            val dstBytes = IOFunctional.toCasioCmd(org.avmedia.gshockapi.utils.Utils.toCompactString(dstData))
+            link.command(GetSetMode.SET, dstBytes)
             Timber.i("DST watch state written back")
 
             // Read and write back DST city settings (0x1e) for both cities
-            val dstCity0 = DstForWorldCitiesIO.request(cityNumber = 0)
-            val dstCity1 = DstForWorldCitiesIO.request(cityNumber = 1)
-            val dstCity0Bytes = IOFunctional.toCasioCmd(dstCity0)
-            val dstCity1Bytes = IOFunctional.toCasioCmd(dstCity1)
-            IO.writeCmd(GetSetMode.SET, dstCity0Bytes)
-            IO.writeCmd(GetSetMode.SET, dstCity1Bytes)
+            val dstCity0 = link.time.requestDstForWorldCities(0)
+            val dstCity1 = link.time.requestDstForWorldCities(1)
+            val dstCity0Bytes = IOFunctional.toCasioCmd(org.avmedia.gshockapi.utils.Utils.toCompactString(dstCity0))
+            val dstCity1Bytes = IOFunctional.toCasioCmd(org.avmedia.gshockapi.utils.Utils.toCompactString(dstCity1))
+            link.command(GetSetMode.SET, dstCity0Bytes)
+            link.command(GetSetMode.SET, dstCity1Bytes)
             Timber.i("DST city data written back")
 
             // Read and write back world city coordinates (0x1f) for both cities
-            val wc0 = WorldCitiesIO.request(cityNumber = 0)
-            val wc1 = WorldCitiesIO.request(cityNumber = 1)
-            val wc0Bytes = IOFunctional.toCasioCmd(wc0)
-            val wc1Bytes = IOFunctional.toCasioCmd(wc1)
-            IO.writeCmd(GetSetMode.SET, wc0Bytes)
-            IO.writeCmd(GetSetMode.SET, wc1Bytes)
+            val wc0 = link.time.requestWorldCities(0)
+            val wc1 = link.time.requestWorldCities(1)
+            val wc0Bytes = IOFunctional.toCasioCmd(org.avmedia.gshockapi.utils.Utils.toCompactString(wc0))
+            val wc1Bytes = IOFunctional.toCasioCmd(org.avmedia.gshockapi.utils.Utils.toCompactString(wc1))
+            link.command(GetSetMode.SET, wc0Bytes)
+            link.command(GetSetMode.SET, wc1Bytes)
             Timber.i("World city data written back")
 
             // ResetSequence end
-            IO.writeCmd(GetSetMode.SET, RESET_SEQUENCE_END)
+            link.command(GetSetMode.SET, RESET_SEQUENCE_END)
             Timber.i("ResetSequence end (210101)")
 
             Timber.i("MtgB1000TimeIO: second dial sequence complete")

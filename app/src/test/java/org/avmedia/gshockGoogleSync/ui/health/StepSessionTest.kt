@@ -23,7 +23,7 @@ class StepSessionTest {
         val read = steps(4200)
         StepSession.store(read)
         assertSame(read, StepSession.data)
-        assertSame("kept by the library's cache", read, CachedIO.getOrNull<StepCounterData>("STEP_COUNTER"))
+        assertSame("kept by the library's cache", read, cachedStepCounterData("STEP_COUNTER"))
     }
 
     @Test fun aReadWithoutStepsNeverReplacesTheLastGoodOne() {

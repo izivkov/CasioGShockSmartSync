@@ -6,13 +6,12 @@ sealed class SettingWriteResult {
 
     data object Done : SettingWriteResult()
 
-    /** The watch confirmed the write, but did not answer the read-back in time. Not a failure: the write itself was confirmed. */
+    /** The watch confirmed the write, but read-back did not confirm that the value has settled yet. */
     data object Written : SettingWriteResult()
 
     /**
-     * The write went out but no write result came (a lost result, or a link busy with other jobs until the deadline),
-     * and the read-back did not answer either: the change may or may not be on the watch. Not a refusal: read the
-     * setting again later and report only a value that differs.
+     * The write was not confirmed and read-back did not confirm the requested value. The change may or may not be on
+     * the watch. Not a refusal: read the setting again later and report only a value that differs.
      */
     data object Unconfirmed : SettingWriteResult()
 
@@ -28,10 +27,10 @@ class WriteNotConfirmed(message: String) : Exception(message)
  * 1. read the current frame of request [code];
  * 2. the caller changes only the decoded fields, and says which frame bytes it may touch ([touched]);
  * 3. any other byte that differs stops the write;
- * 4. write, wait [settle], read again, and compare the whole frame with what was written.
- * A read-back is only a safety check after the write result: no answer to it is not a failure ([SettingWriteResult.Written]);
- * a different value is reported once and never retried. A write without a write result is no refusal either: the
- * read-back decides (the same value: done, another value: not kept, no answer: [SettingWriteResult.Unconfirmed]).
+ * 4. write, wait [settle], read again, and compare the frame with what was written. If it differs, wait once more and
+ *    read again: some watches take longer to commit settings than to confirm the write.
+ * A matching read-back is [SettingWriteResult.Done]. If read-back does not match, do not claim the watch rejected the
+ * write: a confirmed write is [SettingWriteResult.Written], and an unconfirmed write is [SettingWriteResult.Unconfirmed].
  * No code here knows a layout.
  */
 class SafeSettingWrite(
@@ -77,11 +76,18 @@ class SafeSettingWrite(
                 false
             }
         settle()
-        val back = readValue() ?: return if (confirmed) SettingWriteResult.Written else SettingWriteResult.Unconfirmed
-        return if (matches(back, expectedBack(before, after))) {
-            SettingWriteResult.Done
+        val expected = expectedBack(before, after)
+        val back = readValue()
+        if (back != null && matches(back, expected)) return SettingWriteResult.Done
+
+        settle()
+        val retriedBack = readValue()
+        if (retriedBack != null && matches(retriedBack, expected)) return SettingWriteResult.Done
+
+        return if (confirmed) {
+            SettingWriteResult.Written
         } else {
-            SettingWriteResult.Failed("The watch did not keep the change. Check the setting on the watch.")
+            SettingWriteResult.Unconfirmed
         }
     }
 }

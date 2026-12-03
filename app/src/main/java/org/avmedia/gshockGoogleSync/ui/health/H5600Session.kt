@@ -33,7 +33,7 @@ internal object H5600Session {
 
     /** The last transfer of this connection; null when the connection has not read one yet. */
     val data: StepCounterData?
-        get() = CachedIO.getOrNull(KEY)
+        get() = cachedStepCounterData(KEY)
 
     /** Stores a new transfer merged with the stored day, so the screen and Home Assistant get one full day. */
     suspend fun store(fresh: StepCounterData): StepCounterData {

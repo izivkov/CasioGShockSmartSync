@@ -57,7 +57,5 @@ object CachedIO {
 
     fun <T : Any> get(key: String): T = cache.get(key)
 
-    fun <T : Any> getOrNull(key: String): T? = cache.getOrNull(key)
-
     fun createKey(data: String): String = CachedIOFunctional.createKey(data)
 }

@@ -187,13 +187,13 @@ class ActivityItemCodecsTest {
     }
 
     @Test
-    fun aWrappedWriteTheWatchDoesNotKeepIsReportedOnce() = runBlocking {
+    fun aWrappedWriteWithUnverifiedReadBackIsNotReportedAsFailed() = runBlocking {
         val watch = Watch(run, keeps = false)
         val item = ActivityItemCodec.parse(run, 1, 0x40)!!
         val result = SafeSettingWrite({ null }, watch::write).updateWith(
             ActivityItemCodec.CODE, watch::read, ActivityItemCodec.touched(item, RunMeasurementCodec.FLAG_BYTES),
         ) { frame -> ActivityItemCodec.withInner(frame, item, RunMeasurementCodec.withAutoPause(ActivityItemCodec.inner(frame, item), false)) }
-        assertTrue(result is SettingWriteResult.Failed)
+        assertEquals(SettingWriteResult.Written, result)
         assertEquals(1, watch.writes.size)
         assertNotNull(watch.value)
     }

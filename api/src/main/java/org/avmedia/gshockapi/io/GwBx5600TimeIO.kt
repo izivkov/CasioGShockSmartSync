@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
-import org.avmedia.gshockapi.WatchInfo
 import org.avmedia.gshockapi.ble.GetSetMode
 import org.avmedia.gshockapi.casio.CasioConstants
 import org.avmedia.gshockapi.casio.CasioTimeZoneHelper
@@ -33,12 +32,14 @@ import kotlin.time.Duration.Companion.milliseconds
  * 4. **Step 4 (Time Write):** Writes 11-byte `CLASS_C_TIME_CURRENT_TIME` command (`0x09` header) to `SET`.
  */
 @RequiresApi(Build.VERSION_CODES.O)
-object GwBx5600TimeIO {
-    // Default constants for empty/unpopulated world city slots (Slots 1 & 2)
-    private const val CITY_RECORD_FLAG: Byte = 0x01
-    private const val EMPTY_SLOT_TRAILING: Byte = 0x00
-    private const val EMPTY_SLOT_LAT = 0.0
-    private const val EMPTY_SLOT_LON = 0.0
+class LinkMipTime internal constructor(private val link: org.avmedia.gshockapi.link.WatchLink) {
+    private companion object {
+        // Default constants for empty/unpopulated world city slots (Slots 1 & 2)
+        const val CITY_RECORD_FLAG: Byte = 0x01
+        const val EMPTY_SLOT_TRAILING: Byte = 0x00
+        const val EMPTY_SLOT_LAT = 0.0
+        const val EMPTY_SLOT_LON = 0.0
+    }
 
     /**
      * Manages asynchronous multi-packet response accumulation for a single protocol step.
@@ -62,7 +63,7 @@ object GwBx5600TimeIO {
         val nowMs = timeMs ?: Clock.systemDefaultZone().millis()
         val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMs), ZoneId.systemDefault())
 
-        Timber.i("GwBx5600TimeIO.set: $now")
+        Timber.i("GwBx5600TimeIO.set (${link.key}): $now")
 
         // ---------------------------------------------------------------------
         // Step 1/4: Time-Slot Data & DST Watch State Block Query (0x05 -> 0x02)
@@ -77,7 +78,7 @@ object GwBx5600TimeIO {
             val wb1 = notif1.copyOf()
             wb1[0] = 0x02 // Command byte modification: Read (0x05) -> Write (0x02)
             Timber.d("GwBx5600TimeIO Step1 write: ${wb1.size}B ${wb1.toHexString()}")
-            IO.writeCmd(GetSetMode.SP_DATA, wb1)
+            link.command(GetSetMode.SP_DATA, wb1)
         } else {
             Timber.w("GwBx5600TimeIO Step1: no response from watch (timed out)")
             return
@@ -88,7 +89,7 @@ object GwBx5600TimeIO {
         // ---------------------------------------------------------------------
         Timber.i("Step 2/4: world-city data")
         var req2 = byteArrayOf(0x03)
-        val blocks = ceil(WatchInfo.worldCitiesCount / 2.0).toInt()
+        val blocks = ceil(link.watchInfo.info.worldCitiesCount / 2.0).toInt()
         for (i in 0 until blocks) {
             req2 += byteArrayOf(CasioConstants.CHARACTERISTICS.CASIO_DST_SETTING.code.toByte(), 0x00)
         }
@@ -99,7 +100,7 @@ object GwBx5600TimeIO {
             wb2[0] = 0x06 // Command byte modification: Read (0x03) -> Write (0x06)
             val withCityData = wb2 + buildWorldCityRecords()
             Timber.d("GwBx5600TimeIO Step2 write: ${withCityData.size}B (expect 94) ${withCityData.toHexString()}")
-            IO.writeCmd(GetSetMode.SP_DATA, withCityData)
+            link.command(GetSetMode.SP_DATA, withCityData)
         } else {
             Timber.w("GwBx5600TimeIO Step2: no response from watch (timed out)")
             return
@@ -110,15 +111,15 @@ object GwBx5600TimeIO {
         // ---------------------------------------------------------------------
         Timber.i("Step 3/4: city names")
         var req3 = byteArrayOf(0x06)
-        for (i in 0 until WatchInfo.worldCitiesCount) {
+        for (i in 0 until link.watchInfo.info.worldCitiesCount) {
             val idx = (i / 2) + if (i % 2 != 0) 6 else 0
             req3 += byteArrayOf(CasioConstants.CHARACTERISTICS.CASIO_WORLD_CITIES.code.toByte(), idx.toByte())
         }
 
-        val notif3 = request(step3Channel, req3, expected = 1 + (WatchInfo.worldCitiesCount * 22))
+        val notif3 = request(step3Channel, req3, expected = 1 + (link.watchInfo.info.worldCitiesCount * 22))
         if (notif3 != null) {
             Timber.d("GwBx5600TimeIO Step3 write: ${notif3.size}B ${notif3.toHexString()}")
-            IO.writeCmd(GetSetMode.SP_DATA, notif3)
+            link.command(GetSetMode.SP_DATA, notif3)
         } else {
             Timber.w("GwBx5600TimeIO Step3: no response from watch (timed out)")
             return
@@ -136,7 +137,7 @@ object GwBx5600TimeIO {
      * Slot 0 carries Home City coordinates and DST status; Slots 1 and 2 are filled with empty defaults.
      */
     private fun buildWorldCityRecords(): ByteArray {
-        val casioTimezone = TimeIO.getCasioTimezone()
+        val casioTimezone = link.time.casioTimezone
         val (lat, lon, _) = CasioTimeZoneHelper.getWorldCityCoordinates(casioTimezone.zoneId)
         val dstValue = if (casioTimezone.isInDST()) 1 else 0
 
@@ -192,7 +193,7 @@ object GwBx5600TimeIO {
             channel.result = deferred
         }
         try {
-            IO.writeCmd(GetSetMode.SP_REQUEST, reqPayload)
+            link.command(GetSetMode.SP_REQUEST, reqPayload)
             return withTimeoutOrNull(5000L.milliseconds) {
                 deferred.await()
             }
@@ -239,7 +240,7 @@ object GwBx5600TimeIO {
             )
         val hexStr = timeCmd.toHexString()
         Timber.i("Step 4/4: time command: $hexStr")
-        IO.writeCmd(GetSetMode.SET, timeCmd)
+        link.command(GetSetMode.SET, timeCmd)
     }
 
     /**
@@ -275,4 +276,29 @@ object GwBx5600TimeIO {
     fun onReceivedStep2(data: String) = onReceivedFor(step2Channel, "step2", data)
 
     fun onReceivedStep3(data: String) = onReceivedFor(step3Channel, "step3", data)
+
+    /** The answers of this link's watch to the steps, by code. */
+    val routes: Map<Int, (String) -> Unit> = mapOf(
+        CasioConstants.CHARACTERISTICS.GW_BX5600_SP_DATA_HEADER_03.code to ::onReceivedStep2,
+        CasioConstants.CHARACTERISTICS.GW_BX5600_SP_DATA_HEADER_05.code to ::onReceivedStep1,
+        CasioConstants.CHARACTERISTICS.GW_BX5600_SP_DATA_HEADER_06.code to ::onReceivedStep3,
+    )
+}
+
+/**
+ * The single-watch time sync of the GW-BX5600 family: the [LinkMipTime] of the single-watch link. Each watch's own is
+ * `link.io.mipTime`.
+ */
+@RequiresApi(Build.VERSION_CODES.O)
+object GwBx5600TimeIO {
+    @Suppress("DEPRECATION")
+    private val one: LinkMipTime get() = org.avmedia.gshockapi.casio.WatchLink.single.io.mipTime
+
+    suspend fun set(timeMs: Long? = null) = one.set(timeMs)
+
+    fun onReceivedStep1(data: String) = one.onReceivedStep1(data)
+
+    fun onReceivedStep2(data: String) = one.onReceivedStep2(data)
+
+    fun onReceivedStep3(data: String) = one.onReceivedStep3(data)
 }

@@ -177,12 +177,18 @@ object WatchSettingRegistry {
         pick("notification_pattern", PATTERNS, NotificationSoundCodec.CODE, NotificationSoundCodec.PATTERN_BYTES,
             { f -> NotificationSoundCodec.parse(f)?.pattern?.let(PATTERNS::getOrNull) },
             { f, v -> NotificationSoundCodec.withPattern(f, PATTERNS.indexOf(v)) }),
-        WatchSetting("notification_language", SettingType.Whole(0..3), NotificationManagerCodec.CODE, NotificationManagerCodec.LANGUAGE_BYTES,
-            { f -> NotificationManagerCodec.parse(f)?.language },
-            { f, v -> NotificationManagerCodec.withLanguage(f, v as Int) }, NotificationManagerCodec::expectedBack),
-        WatchSetting("notification_off_at_night", SettingType.Whole(0..3), NotificationManagerCodec.CODE, NotificationManagerCodec.NIGHT_BYTES,
-            { f -> NotificationManagerCodec.parse(f)?.offAtNight },
-            { f, v -> NotificationManagerCodec.withOffAtNight(f, v as Int) }, NotificationManagerCodec::expectedBack),
+        WatchSetting(
+            "notification_language", SettingType.Whole(0..1), NotificationManagerCodec.CODE, NotificationManagerCodec.DIRECTION_BYTES,
+            { f -> NotificationManagerCodec.parse(f)?.direction },
+            { f, v -> NotificationManagerCodec.withTextDirection(f, v as Int) }, NotificationManagerCodec::expectedBack,
+        ),
+        WatchSetting(
+            "notification_off_at_night", SettingType.Whole(0..7, NotificationManagerCodec.QUIET.toSet()),
+            NotificationManagerCodec.CODE, NotificationManagerCodec.QUIET_BYTES,
+            read = { f -> NotificationManagerCodec.parse(f)?.quiet },
+            change = { f, v -> NotificationManagerCodec.withQuiet(f, v as Int) },
+            expectedBack = NotificationManagerCodec::expectedBack,
+        ),
     ) + ACTIVITY_SETTINGS
 
     private val BY_KEY = ALL.associateBy { it.key }
@@ -203,7 +209,7 @@ object WatchSettingRegistry {
     private val LABELS = mapOf(
         "hr_measurement" to "Heart rate measurement", "custom_slot" to "Custom face slot", "profile_height_cm" to "Height",
         "profile_weight_kg" to "Weight", "profile_sex" to "Sex", "smart_alarm_window_min" to "Smart alarm window",
-        "vo2max" to "VO2max", "notification_off_at_night" to "Notifications off at night",
+        "vo2max" to "VO2max", "notification_off_at_night" to "Notification quiet setting",
     )
 
     /** A short name for the person: "Step goal", "Activity running". */

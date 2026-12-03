@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "kind": "watch-model",
+  "id": "gmw-bz5000",
+  "extends": "gmw",
+  "title": "GMW-BZ5000 (the GMW-B5000 family file with this model's differences)",
+  "about": "Today's code drives this model as the GMW-B5000 (StandardProtocol, SettingsIO, TimeAdjustmentIO, AlarmsIO, WatchConditionIO) with other model facts: no reminders (WatchApi.setEvents writes nothing for it), the font in 0x13 byte 8 (hasMultipleFonts), light durations 1.5 s and 3 s, battery 12 to 24. Everything else is the family file's. The battery range is applied by today's condition code, not by this file.",
+  "models": [
+    { "name": "GMW-BZ5000", "note": "WatchInfo model GMW_BZ5000." }
+  ],
+  "facts": {
+    "alarm_count": 5,
+    "world_cities": 6,
+    "dst_states": 3,
+    "battery": { "code": "0x28", "byte": 1, "min": 12, "max": 24 },
+    "light_durations": { "short": "1.5s", "long": "3s" }
+  },
+  "capabilities": [
+    { "id": "reminders", "supported": false }
+  ],
+  "settings": [
+    { "key": "light.duration",
+      "note": "Short is 1.5 s, long 3 s. The old encoder writes the whole byte (0 or 1); here only bit 0 changes." },
+    { "key": "face.font", "type": "choice", "code": "0x13", "byte": 8, "mask": "0x20", "min_length": 9, "values": {"standard": 0, "classic": 1},
+      "note": "Bit 0x20 set means Classic, as the old decoder reads it. The old encoder writes the whole byte (0x20 or 0) in its 17 byte frame; here only bit 0x20 changes." }
+  ]
+}

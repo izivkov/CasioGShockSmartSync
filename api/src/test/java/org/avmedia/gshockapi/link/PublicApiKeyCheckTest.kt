@@ -20,6 +20,8 @@ class PublicApiKeyCheckTest {
         "waitForConnection", "isConnected", "isConnectedTo", "teardownConnection", "disconnect", "close", "isBluetoothEnabled",
         "validateBluetoothAddress", "preventReconnection", "associate", "disassociate", "getAssociationsWithNames",
         "getAssociations", "startObservingDevicePresence", "stopObservingDevicePresence", "scan", "stopScan", "startFallbackScan",
+        // Several watches at once: which watches are connected; each watch's calls, every one of them (none picked).
+        "connectedWatches", "eachWatch",
     )
 
     private class Fun(val name: String, val annotations: String, val params: String, val body: String)
@@ -64,27 +66,24 @@ class PublicApiKeyCheckTest {
             """\b(CachedIO|RawSettingIO|ButtonPressedIO|TimeIO|SettingsIO|H5600SettingsIO|TimeAdjustmentIO|AlarmsIO|TimerIO|EventsIO|""" +
                 """WatchNameIO|ErrorIO|AppInfoIO|StepCounterIO|H5600HealthIO|H5600WorkoutIO|TideTransferIO|NotificationGate|""" +
                 """WatchConditionIO|DstWatchStateIO|DstForWorldCitiesIO|WorldCitiesIO|HomeTimeIO|AppNotificationIO|Connection|WatchInfo)\.(?!(WatchConditionValue|ModelInfo)\b)|""" +
-                """\bNotificationSender\.(?!Outcome\b)|\bWatchLink\.(?!isTheOne\b)\w+|\bIO\.(?!(WatchButton|DstState)\b)\w+""",
+                """\bNotificationSender\.(?!Outcome\b)|\bWatchLink\.\w+|\bMessageDispatcher\.|\bIO\.(?!(WatchButton|DstState)\b)\w+""",
         )
         assertEquals("the single-watch adapters reached from WatchApi", emptyList<String>(), single.findAll(api).map { it.value }.toList())
-        // The one exception: the single-watch link sends its messages through the single-watch dispatcher (actions not per link yet).
-        assertEquals(1, Regex("""\bMessageDispatcher\.""").findAll(api).count())
-        assertTrue(api.contains("if (org.avmedia.gshockapi.casio.WatchLink.isTheOne(link)) org.avmedia.gshockapi.casio.MessageDispatcher.sendToWatch(message)"))
     }
 
-    /** The protocol calls run on the link they are given; a single-watch adapter only behind [org.avmedia.gshockapi.protocols.singleWatchOnly]. */
+    /** The protocol calls run on the link they are given, for every model: no single-watch adapter is called. */
     @Test fun theProtocolCallsTakeTheirLink() {
         val codecs = setOf("extractKey", "unwrapPayload", "getWatchConditionRequest", "getTimerRequest", "getTimerSize")
         val protocol = text("protocols/WatchProtocol.kt")
         val body = protocol.substringAfter("interface WatchProtocol {")
         val bad = funs(body).filter { it.name !in codecs && !it.params.contains("link: WatchLink") }.map { it.name }
         assertEquals("protocol calls without their link", emptyList<String>(), bad)
-        val allowed = setOf("ExerciseIO", "GwBx5600TimeIO", "MtgB1000TimeIO", "OceanusIO")
+        val allowed = emptySet<String>()
         File(root, "protocols").listFiles()!!.forEach { f ->
             val t = f.readText()
             val calls = Regex("""\b(\w+IO)\.(\w+)\(""").findAll(t).filter { it.groupValues[2] != "onReceived" }.map { it.groupValues[1] }.toSet()
             assertEquals("${f.name}: single-watch adapters", emptySet<String>(), calls - allowed)
-            if ((calls intersect allowed).isNotEmpty()) assertTrue("${f.name}: a single-watch adapter without singleWatchOnly", t.contains("singleWatchOnly(link, "))
+            assertTrue("${f.name}: a single-watch-only step", !t.contains("singleWatchOnly"))
             assertTrue("${f.name}: the global model", !Regex("""\bWatchInfo\.""").containsMatchIn(t))
         }
     }

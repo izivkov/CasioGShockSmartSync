@@ -72,7 +72,17 @@ class H5600SettingsTest {
         frame(0x42, 3, 0, 0, 0, 0, 1), frame(0x42, 0, 0, 0, 0, 0, 4), frame(0x42, 0, 0, 0, 0), frame(0x42, 0x05, 0x3D, 0x11, 0x22, 0x33))
     private fun manager(cmd: Int = 0x30, lang: Int = 0x01, night: Int = 0b0000_0100, popUp: Int = 1) =
         frame(0x3D, cmd, lang, 0xA5, 0, 0, 0, night, 0, 0, 0, 0, 0, 0, 0x5A, 0, 0, popUp)
-    private val managers = listOf(manager(), manager(lang = 0xFE, night = 0xFF), manager(lang = 3, night = 0), frame(0x3D, 0x30, 1, 2, 3), frame(0x3D, 0x30, 1, 2, 3, 4, 5, 6))
+    private val managers = listOf(manager(), manager(lang = 0xFE, night = 0xFF), manager(lang = 3, night = 0), manager(lang = 0, night = 0b1111_0101),
+        manager(lang = 0xFC, night = 0b0000_0010), frame(0x3D, 0x30, 1, 2, 3), frame(0x3D, 0x30, 1, 2, 3, 4, 5, 6))
+    private val directions = mapOf(0 to "left_to_right", 1 to "right_to_left")
+    private val quiets = mapOf(0 to "always", 2 to "except_training", 4 to "except_night", 6 to "except_training_or_night", 7 to "off")
+    private val weekdays = listOf("english", "spanish", "french", "german", "italian", "russian")
+    /** 0x13 frames for the weekday language: its byte is frame byte 5 (value index 4). */
+    private val weekdayFrames = basics + listOf(3, 5, 6, 0xFF).map { b -> basic().also { it[5] = b.toByte() } } +
+        listOf(frame(0x13, 1, 2, 3, 4, 2), frame(0x13, 1, 2, 3, 4), basic(nightStart = 24).also { it[5] = 4 })
+    private fun weekdayReadable(f: ByteArray) = f.size >= 6 && f[0] == 0x13.toByte() &&
+        (f.size < 17 || BasicHealthFieldsCodec.parse(f) != null)
+    private fun raw(names: Map<Int, String>, v: Any?) = names.entries.firstOrNull { it.value == v }?.key ?: -1
     private fun profile(vararg v: Int) = ProfileCodec.flip(frame(0x45, *v))
     private val profiles = listOf(
         frame(0x45, 0x00, 0x97, 0xFE, 0x9B, 0xFF, 0x6F, 0xE6, 0xF8, 0xF6, 0xAA), frame(0x45, 0x01, 0x97, 0xFE, 0x9B, 0xFF, 0x6F, 0xE6, 0xF8, 0xF6, 0xAA),
@@ -93,10 +103,18 @@ class H5600SettingsTest {
 
     private val oracles: List<Oracle> = listOf(
         Oracle(Keys.AUTO_LIGHT, LightSettingsCodec.AUTO_LIGHT_BYTES, LightSettingsCodec::autoLight, { f, v -> LightSettingsCodec.withAutoLight(f, v as Boolean) }, basics, listOf(true, false)),
+        Oracle(Keys.TIME_FORMAT, LightSettingsCodec.AUTO_LIGHT_BYTES, { f -> if (f.size >= 3 && f[0] == 0x13.toByte()) (if (f[1].toInt() and 1 != 0) "24h" else "12h") else null },
+            { f, v -> if (f.size >= 3 && f[0] == 0x13.toByte() && v in listOf("12h", "24h")) f.copyOf().also { it[1] = ((f[1].toInt() and 0xFE) or (if (v == "24h") 1 else 0)).toByte() } else null },
+            basics, listOf("12h", "24h", "36h")),
+        Oracle(Keys.WEEKDAY_LANGUAGE, setOf(5), { f -> if (weekdayReadable(f)) weekdays.getOrNull(f[5].toInt() and 0xFF) else null },
+            { f, v -> if (weekdayReadable(f) && weekdays.getOrNull(f[5].toInt() and 0xFF) != null && v in weekdays) f.copyOf().also { it[5] = weekdays.indexOf(v).toByte() } else null },
+            weekdayFrames, weekdays + "dutch"),
         Oracle(Keys.LIGHT_DURATION, LightSettingsCodec.DURATION_BYTES, LightSettingsCodec::duration, { f, v -> LightSettingsCodec.withDuration(f, v as String) }, basics, listOf("short", "long", "medium")),
         Oracle(Keys.LENGTH_UNIT, BasicHealthFieldsCodec.FLAGS_BYTES, { f -> BasicHealthFieldsCodec.parse(f)?.unit?.let { if (it == LengthUnit.MILES) "miles" else "km" } },
             { f, v -> BasicHealthFieldsCodec.withUnit(f, if (v == "miles") LengthUnit.MILES else LengthUnit.KM) }, basics, listOf("km", "miles")),
         Oracle(Keys.STEP_REMINDER, BasicHealthFieldsCodec.FLAGS_BYTES, { f -> BasicHealthFieldsCodec.parse(f)?.stepReminder }, { f, v -> BasicHealthFieldsCodec.withStepReminder(f, v as Boolean) }, basics, listOf(true, false)),
+        Oracle(Keys.HOURLY_SIGNAL, BasicHealthFieldsCodec.FLAGS_BYTES, { f -> BasicHealthFieldsCodec.parse(f)?.let { f[12].toInt() and 0x20 != 0 } },
+            { f, v -> BasicHealthFieldsCodec.parse(f)?.let { f.copyOf().also { o -> o[12] = (if (v as Boolean) f[12].toInt() or 0x20 else f[12].toInt() and 0x20.inv()).toByte() } } }, basics, listOf(true, false)),
         Oracle(Keys.NIGHT_START, BasicHealthFieldsCodec.NIGHT_BYTES, { f -> t(BasicHealthFieldsCodec.parse(f)?.nightStart) },
             { f, v -> BasicHealthFieldsCodec.parse(f)?.let { BasicHealthFieldsCodec.withNightWindow(f, time(v), it.nightEnd) } }, basics, times),
         Oracle(Keys.NIGHT_END, BasicHealthFieldsCodec.NIGHT_BYTES, { f -> t(BasicHealthFieldsCodec.parse(f)?.nightEnd) },
@@ -125,10 +143,10 @@ class H5600SettingsTest {
             { f, v -> NotificationSoundCodec.withVibrationMode(f, soundModes.indexOf(v)) }, sounds, soundModes),
         Oracle(Keys.NOTIFICATION_PATTERN, NotificationSoundCodec.PATTERN_BYTES, { f -> NotificationSoundCodec.parse(f)?.pattern?.let(patterns::getOrNull) },
             { f, v -> NotificationSoundCodec.withPattern(f, patterns.indexOf(v)) }, sounds, patterns + "pattern_d"),
-        Oracle(Keys.NOTIFICATION_LANGUAGE, NotificationManagerCodec.LANGUAGE_BYTES, { f -> NotificationManagerCodec.parse(f)?.language },
-            { f, v -> NotificationManagerCodec.withLanguage(f, v as Int) }, managers, listOf(0, 1, 2, 3, 4)),
-        Oracle(Keys.NOTIFICATION_OFF_AT_NIGHT, NotificationManagerCodec.NIGHT_BYTES, { f -> NotificationManagerCodec.parse(f)?.offAtNight },
-            { f, v -> NotificationManagerCodec.withOffAtNight(f, v as Int) }, managers, listOf(0, 1, 2, 3, 4)),
+        Oracle(Keys.NOTIFICATION_LANGUAGE, NotificationManagerCodec.DIRECTION_BYTES, { f -> NotificationManagerCodec.parse(f)?.direction?.let(directions::get) },
+            { f, v -> NotificationManagerCodec.withTextDirection(f, raw(directions, v)) }, managers, directions.values + "top_to_bottom"),
+        Oracle(Keys.NOTIFICATION_OFF_AT_NIGHT, NotificationManagerCodec.QUIET_BYTES, { f -> NotificationManagerCodec.parse(f)?.quiet?.let(quiets::get) },
+            { f, v -> NotificationManagerCodec.withQuiet(f, raw(quiets, v)) }, managers, quiets.values + "sometimes"),
         Oracle(Keys.HEIGHT_CM, ProfileCodec.BYTES, { f -> ProfileCodec.parse(f)?.heightCm },
             { f, v -> ProfileCodec.parse(f)?.let { p -> ProfileCodec.withHeightAndWeight(f, if (p.imperialLength) Math.round((v as Int) / 2.54).toInt() else v as Int, p.weight) } },
             profiles, listOf(99, 100, 170, 183, 250, 251)),
@@ -175,15 +193,40 @@ class H5600SettingsTest {
         assertEquals(frameKeys.toSet() - tested, emptySet<String>())
     }
 
+    @Test fun theWeekdayLanguageChangesOnlyItsByte() {
+        val s = driver.frameSetting(Keys.WEEKDAY_LANGUAGE.id)!!
+        // As a GBX-H5600 sent it, with the weekday in German, miles, step reminder on and night 22:00 to 09:30.
+        val f = frame(0x13, 0x05, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0b0000_0011, 0x16, 0, 0x09, 0x1E)
+        assertEquals("german", s.decode(f))
+        val russian = s.encode(f, "russian")!!
+        assertEquals(5, russian[5].toInt())
+        for (i in f.indices) if (i != 5) assertEquals("byte $i", f[i], russian[i])
+        assertEquals(TimeOfDay(22, 0), driver.frameSetting(Keys.NIGHT_START.id)!!.decode(russian))
+        assertEquals(TimeOfDay(9, 30), driver.frameSetting(Keys.NIGHT_END.id)!!.decode(russian))
+        assertEquals(true, driver.frameSetting(Keys.STEP_REMINDER.id)!!.decode(russian))
+        assertEquals("miles", driver.frameSetting(Keys.LENGTH_UNIT.id)!!.decode(russian))
+        assertArrayEquals(f, s.encode(russian, "german"))
+        // A byte the file does not know reads as unknown and is not written over.
+        val odd = f.copyOf().also { it[5] = 7 }
+        assertEquals(null, s.decode(odd))
+        assertEquals(null, s.encode(odd, "english"))
+    }
+
     @Test fun theNotificationManagerIsReadBackWithItsReadCommand() {
         val s = driver.frameSetting(Keys.NOTIFICATION_LANGUAGE.id)!!
         val before = manager()
-        val written = s.encode(before, 2)!!
-        assertEquals(NotificationManagerCodec.LANGUAGE_CHANGED, written[1].toInt())
+        val written = s.encode(before, "left_to_right")!!
+        assertEquals(NotificationManagerCodec.DIRECTION_CHANGED, written[1].toInt())
         assertArrayEquals(NotificationManagerCodec.expectedBack(before, written), s.expectedBack(before, written))
-        assertArrayEquals(before, s.encode(before, 1)) // the same value: nothing to write
+        assertArrayEquals(before, s.encode(before, "right_to_left")) // the same value: nothing to write
         val night = driver.frameSetting(Keys.NOTIFICATION_OFF_AT_NIGHT.id)!!
-        assertEquals(NotificationManagerCodec.NIGHT_CHANGED, night.encode(before, 3)!![1].toInt())
+        assertEquals(NotificationManagerCodec.QUIET_CHANGED, night.encode(before, "off")!![1].toInt())
+        // A direction the file does not know (2) reads as unknown and is not written over; the quiet setting of the same frame still works.
+        val unknownDirection = manager(lang = 2, night = 0b0000_0110)
+        assertEquals(null, s.decode(unknownDirection))
+        assertEquals(null, s.encode(unknownDirection, "left_to_right"))
+        assertEquals("except_training_or_night", night.decode(unknownDirection))
+        assertEquals(0b0000_0111, night.encode(unknownDirection, "off")!![7].toInt())
     }
 
     @Test fun theActivityListIsComparedOnItsSlotsOnly() {
@@ -228,12 +271,28 @@ class H5600SettingsTest {
         assertEquals(DriverResult.Ok(180), bound.get(Keys.HEIGHT_CM))
         assertEquals(DriverResult.Ok(Unit), bound.set(Keys.activity("Interval timer"), true))
         assertEquals(DriverResult.Ok(true), bound.get(Keys.activity("Interval timer")))
-        assertEquals(DriverResult.Ok(Unit), bound.set(Keys.NOTIFICATION_LANGUAGE, 2)) // read back with 30, compared as the watch answers
-        assertEquals(DriverResult.Ok(2), bound.get(Keys.NOTIFICATION_LANGUAGE))
+        assertEquals(DriverResult.Ok(Unit), bound.set(Keys.NOTIFICATION_LANGUAGE, "left_to_right")) // read back with 30, compared as the watch answers
+        assertEquals(DriverResult.Ok("left_to_right"), bound.get(Keys.NOTIFICATION_LANGUAGE))
         val before = watch.writes
-        assertEquals(DriverResult.Ok(Unit), bound.set(Keys.NOTIFICATION_LANGUAGE, 2))
+        assertEquals(DriverResult.Ok(Unit), bound.set(Keys.NOTIFICATION_LANGUAGE, "left_to_right"))
         assertEquals(before, watch.writes) // unchanged: nothing written
         assertTrue(bound.set(Keys.FACE, 4) is DriverResult.Unsupported) // a DW-H5600 has 3 faces
+    }
+
+    /** The hourly signal is bit 5 of the flags byte of 0x13; the unit, the step reminder and the night window stay. */
+    @Test fun theHourlySignalChangesOnlyItsBit() {
+        val s = driver.frameSetting(Keys.HOURLY_SIGNAL.id)!!
+        // As the GBX-H5600 sent it on 1 Dec 2026: signal off, night 22:00 to 09:30.
+        val f = frame(0x13, 0x05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0b0000_0011, 0x16, 0, 0x09, 0x1E)
+        assertEquals(false, s.decode(f))
+        val on = s.encode(f, true)!!
+        assertEquals(0b0010_0011, on[12].toInt())
+        for (i in f.indices) if (i != 12) assertEquals("byte $i", f[i], on[i])
+        assertEquals(true, s.decode(on))
+        assertEquals(true, driver.frameSetting(Keys.STEP_REMINDER.id)!!.decode(on))
+        assertEquals("miles", driver.frameSetting(Keys.LENGTH_UNIT.id)!!.decode(on))
+        assertEquals(TimeOfDay(22, 0), driver.frameSetting(Keys.NIGHT_START.id)!!.decode(on))
+        assertArrayEquals(f, s.encode(on, false))
     }
 
     /** The alarm slots: each frame from its own read, only the slots' fields and fixed byte change, as the old writer where nothing else is set. */
@@ -243,9 +302,10 @@ class H5600SettingsTest {
         val bound = DriverEngine(DriverRegistry(listOf(driver), discovered = { emptyList() })).bind(watch)
         assertEquals(DriverResult.Ok(listOf(AlarmSlot(6, 0, false), AlarmSlot(8, 0, true), AlarmSlot(9, 15, false), AlarmSlot(10, 30, false))), bound.get(Keys.ALARMS))
         val slots = listOf(AlarmSlot(7, 30, true, oneTime = true), AlarmSlot(8, 0, true, oneTime = true), AlarmSlot(9, 15, false, oneTime = true), AlarmSlot(10, 45, true, hourlyChime = true))
+        // The hourly signal is not an alarm field in this family (0x13 holds it): a slot that asks for it writes no bit for it.
         assertEquals(DriverResult.Ok(Unit), bound.set(Keys.ALARMS, slots))
         // As the old writer: no "one time" on the first alarm or on one that is off.
-        val old = listOf(Alarm(7, 30, true), Alarm(8, 0, true, oneTime = true), Alarm(9, 15, false), Alarm(10, 45, true, hasHourlyChime = true))
+        val old = listOf(Alarm(7, 30, true), Alarm(8, 0, true, oneTime = true), Alarm(9, 15, false), Alarm(10, 45, true))
         assertArrayEquals(AlarmsIO.fromJsonAlarmFirstAlarm(JSONObject(Gson().toJson(old[0]))), watch.frames[0x15])
         val oldRest = AlarmsIO.fromJsonAlarmSecondaryAlarms(JSONArray().also { a -> old.forEach { a.put(JSONObject(Gson().toJson(it))) } })
         // The bits the old writer does not know (0x08 of alarm 2, 0x01 of alarm 3) stay as the watch had them.
@@ -256,6 +316,29 @@ class H5600SettingsTest {
         assertEquals(2, watch.writes) // the same slots again: nothing written
         assertTrue(bound.set(Keys.ALARMS, listOf(AlarmSlot(24, 0, true))) is DriverResult.Failed)
         assertEquals(2, watch.writes)
+    }
+
+    /** The real watch (frames as it sent them) answers 00 in the fixed byte and keeps it 00: a write is still checked, only the changed frame is written. */
+    @Test fun alarmsWriteWhenTheWatchKeepsItsFixedByte() = runTest {
+        val zeroFixed: (ByteArray) -> ByteArray = { f ->
+            f.copyOf().also { out -> (if (f[0].toInt() == 0x15) listOf(2) else listOf(2, 6, 10)).forEach { out[it] = 0 } }
+        }
+        val a15 = frame(0x15, 0x00, 0x00, 0x0C, 0x00)
+        val a16 = frame(0x16, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x0C, 0x00, 0x40, 0x00, 0x08, 0x03, 0x00, 0x00, 0x00, 0x00)
+        val watch = FakeConnection("CASIO DW-H5600", mutableMapOf(0x15 to a15, 0x16 to a16), answer = zeroFixed)
+        val bound = DriverEngine(DriverRegistry(listOf(driver), discovered = { emptyList() })).bind(watch)
+        val slots = (bound.get(Keys.ALARMS) as DriverResult.Ok).value
+        assertEquals(AlarmSlot(8, 3, true), slots[3])
+        assertEquals(DriverResult.Ok(Unit), bound.set(Keys.ALARMS, slots.take(3) + slots[3].copy(enabled = false)))
+        assertEquals(1, watch.writes) // only 0x16
+        assertArrayEquals(a15, watch.frames[0x15])
+        assertArrayEquals(frame(0x16, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x08, 0x03, 0x00, 0x00, 0x00, 0x00), watch.frames[0x16])
+        assertEquals(AlarmSlot(8, 3, false), (bound.get(Keys.ALARMS) as DriverResult.Ok).value[3])
+
+        // A field the watch did not keep is still a failure.
+        val stubborn = FakeConnection("CASIO DW-H5600", mutableMapOf(0x15 to a15, 0x16 to a16), answer = { f -> zeroFixed(f).also { it[3] = 0x0C } })
+        val bound2 = DriverEngine(DriverRegistry(listOf(driver), discovered = { emptyList() })).bind(stubborn)
+        assertTrue(bound2.set(Keys.ALARMS, listOf(AlarmSlot(6, 0, false)) + slots.drop(1)) is DriverResult.Failed)
     }
 
     private object HourMinute {
@@ -330,16 +413,16 @@ class H5600SettingsTest {
             assertEquals(name, info.alarmCount, Drivers.alarmCount(name))
             assertTrue(name, has(Keys.LIFELOG) && has(Keys.LIFELOG_PEEK))
         }
-        assertNull(Drivers.alarmCount("CASIO GW-B5600"))
+        assertNull(Drivers.alarmCount("CASIO GSR-H1000"))
     }
 
     @Test fun theLibraryFindsItsOwnFile() {
         assertTrue(Drivers.driverFor("CASIO GBX-H5600") is H5600Driver)
-        assertTrue(Drivers.driverFor("CASIO GW-B5600") is ProtocolDriver) // its protocol family, no data file
+        assertTrue(Drivers.driverFor("CASIO GSR-H1000") is ProtocolDriver) // GENERIC: its protocol family, no data file
         assertNull(Drivers.driverFor(""))
         assertEquals(4, Drivers.faceCount("CASIO GBX-H5600"))
         assertEquals(3, Drivers.faceCount("CASIO DW-H5600"))
         assertTrue("face.tide" in Drivers.capabilities("CASIO GBX-H5600") && "face.tide" !in Drivers.capabilities("CASIO GM-H5600"))
-        assertEquals(emptySet<String>(), Drivers.capabilities("CASIO GW-B5600"))
+        assertEquals(emptySet<String>(), Drivers.capabilities("CASIO GSR-H1000"))
     }
 }

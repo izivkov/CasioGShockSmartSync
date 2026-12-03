@@ -66,7 +66,77 @@ object WaitForConnectionIO {
     suspend fun request(
         context: Context,
         deviceId: String?,
-    ): String = waitForConnection(context, deviceId)
+    ): String =
+        if (Connection.concurrent && !deviceId.isNullOrEmpty()) waitForWatch(context, deviceId.uppercase())
+        else waitForConnection(context, deviceId)
+
+    /** The waits of single watches (several watches at once), by address (upper case). */
+    private val waits = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<String>>()
+
+    /**
+     * Several watches at once: waits for the watch with [address] only. Another watch that is connected does not end
+     * the wait, and an event of another watch neither completes nor fails it.
+     */
+    private suspend fun waitForWatch(
+        context: Context,
+        address: String,
+    ): String {
+        if (Connection.isConnected(address)) return WaitForConnectionIOFunctional.getSuccessResponse()
+        val deferred = CompletableDeferred<String>()
+        waits[address] = deferred
+        setupWatchListener()
+        if (!Connection.isConnecting(address)) {
+            WatchDataListener.init()
+            Connection.startConnection(context, address)
+        }
+        try {
+            return withTimeout(CONNECTION_TIMEOUT_MS) { deferred.await() }
+        } catch (timeout: TimeoutCancellationException) {
+            Timber.e("Timed out waiting for GATT connection setup of $address")
+            Connection.breakWait(address)
+            throw IllegalStateException("Timed out waiting for watch connection", timeout)
+        } finally {
+            waits.remove(address, deferred)
+        }
+    }
+
+    /** Ends the wait of the event's watch; an event of no watch ends every wait (as with one watch). */
+    private fun completeWatch(event: String, result: String? = null, error: Throwable? = null) {
+        val address = ProgressEvents.getAddress(event)?.uppercase()
+        val targets = if (address == null) waits.keys.toList() else listOf(address)
+        targets.forEach { a ->
+            val d = waits.remove(a) ?: return@forEach
+            if (error == null) {
+                d.complete(result ?: WaitForConnectionIOFunctional.getSuccessResponse())
+            } else {
+                d.completeExceptionally(error)
+            }
+        }
+    }
+
+    private fun setupWatchListener() {
+        ProgressEvents.subscriber.runEventActions(
+            this.javaClass.name + ".watches",
+            arrayOf(
+                EventAction("ConnectionSetupComplete") {
+                    // As with one watch: every new link of a watch starts without the answers of the last one.
+                    val of = ProgressEvents.getAddress("ConnectionSetupComplete")?.let { Connection.linkOf(it) }
+                    if (of != null) of.cache.clear() else CachedIO.clearCache()
+                    completeWatch("ConnectionSetupComplete")
+                },
+                EventAction("ConnectionFailed") {
+                    completeWatch("ConnectionFailed", error = IllegalStateException("Failed to connect to watch"))
+                },
+                EventAction("ApiError") {
+                    val message = ProgressEvents.getPayload("ApiError")?.toString() ?: "An error occurred while connecting to the watch"
+                    completeWatch("ApiError", error = IllegalStateException(message))
+                },
+                EventAction("Disconnect") {
+                    completeWatch("Disconnect", error = IllegalStateException("Watch disconnected before setup completed"))
+                },
+            ),
+        )
+    }
 
     private suspend fun waitForConnection(
         context: Context,

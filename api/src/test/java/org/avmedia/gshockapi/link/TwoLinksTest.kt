@@ -100,4 +100,32 @@ class TwoLinksTest {
         assertEquals(null, links["A"])
         assertTrue(b.submit(spec("B", JobPriority.USER)) { exchange(GetSetMode.CONVOY, bytes(0x11)) }.await().ok)
     }
+
+    /** The radio gate: with a second watch, one long transfer over all links at a time; commands never wait for it. */
+    @Test fun withTheGateOneTransferRunsOverAllLinksAndCommandsGoOn() = runBlocking {
+        org.avmedia.gshockapi.io.TransferGate.active = { true }
+        try {
+            val global = AtomicInteger()
+            val gattA = FakeGatt(writeMs = 3, global = global)
+            val gattB = FakeGatt(writeMs = 3, global = global)
+            val a = readyLink(links, "A", gattA)
+            val b = readyLink(links, "B", gattB)
+            val held = CompletableDeferred<Unit>()
+            gattA.hold = held
+            val ta = a.transfer("LifeLog", 20_000) { var i = 0; while (i < 5) { if (exchange(GetSetMode.DATA_REQUEST, bytes(0xA0, i)).ok) i++; yieldPoint() }; i }
+            waitUntil("A's transfer on the air") { gattA.writes().isNotEmpty() }
+            val tb = b.transfer("LifeLog", 20_000) { var i = 0; while (i < 5) { if (exchange(GetSetMode.DATA_REQUEST, bytes(0xB0, i)).ok) i++; yieldPoint() }; i }
+            // B's command (a notification text, a setting) goes out while A's transfer holds the gate.
+            val tap = b.command(GetSetMode.NOTIFY, bytes(0x50, 1))
+            assertTrue(withTimeout(2_000) { tap.await() }.ok)
+            kotlinx.coroutines.delay(100)
+            assertEquals("B's transfer waits for A's", listOf("w 50 01"), gattB.writes())
+            held.complete(Unit)
+            assertEquals(JobOutcome.Done(5), withTimeout(5_000) { ta.await() })
+            assertEquals(JobOutcome.Done(5), withTimeout(5_000) { tb.await() })
+            assertEquals((0 until 5).map { "w B0 %02X".format(it) }, gattB.writes().drop(1))
+        } finally {
+            org.avmedia.gshockapi.io.TransferGate.active = { false }
+        }
+    }
 }

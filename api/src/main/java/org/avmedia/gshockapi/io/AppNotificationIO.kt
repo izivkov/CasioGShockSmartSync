@@ -147,19 +147,70 @@ object AppNotificationIOFunctional {
     fun idBytes(id: Int): ByteArray =
         byteArrayOf(id.toByte(), (id shr 8).toByte(), (id shr 16).toByte(), (id shr 24).toByte())
 
+    /** The sizes the GBX-H5600 gives in its 0x3D 30 answer: app name, title and short text 40 bytes, text 250. */
+    val WATCH_LIMITS = listOf("app" to 40, "title" to 40, "short" to 40, "text" to 250)
+
+    /**
+     * What a frame holds, for the log: id, add or delete, alert, type, time and each field's size in bytes, with the
+     * fields over the watch's limits. Never the words. [inverted]: the frame as written (each byte xor 0xFF).
+     */
+    fun describe(inverted: ByteArray): String = runCatching {
+        val b = inverted.map { (it.toInt() xor 0xFF) and 0xFF }
+        val id = b[0] or (b[1] shl 8) or (b[2] shl 16) or (b[3] shl 24)
+        val event = when (b[4]) { 0 -> "add"; 2 -> "delete"; else -> "event ${b[4]}" }
+        val type = NotificationType.entries.firstOrNull { it.value == b[6] }?.name ?: "type ${b[6]}"
+        // A delete frame has no time (15 zero bytes) and no fields.
+        if (b[4] == 2 && b.size == 30 && b.subList(5, 30).all { it == 0 }) return@runCatching "id ${id.toLong() and 0xFFFFFFFFL}, delete"
+        val time = b.subList(7, 22).map { it.toChar() }.joinToString("")
+        var at = 22
+        val sizes = WATCH_LIMITS.map { (name, _) ->
+            val n = b[at] or (b[at + 1] shl 8)
+            at += 2 + n
+            name to n
+        }
+        val over = sizes.zip(WATCH_LIMITS).filter { (s, l) -> s.second > l.second }.map { it.first.first }
+        "id ${id.toLong() and 0xFFFFFFFFL}, $event, ${if (b[5] == 1) "alert" else "silent (${b[5]})"}, $type, time $time, " +
+            sizes.joinToString(", ") { "${it.first} ${it.second} B" } +
+            (if (over.isEmpty()) "" else "; over the watch's limit: " + over.joinToString()) +
+            (if (at != b.size) "; ${b.size - at} bytes left over" else "")
+    }.getOrElse { "frame not readable (${inverted.size} bytes)" }
+
+    /**
+     * [text] cut to [maxBytes] of UTF-8 on whole characters, nothing added (as the watch's own app cuts each field to
+     * the size the watch gives in 0x3D 30). A longer field is not shown by the watch.
+     */
+    fun cut(text: String, maxBytes: Int): String {
+        if (text.toByteArray(Charsets.UTF_8).size <= maxBytes) return text
+        var bytes = 0
+        var end = 0
+        while (end < text.length) {
+            val cp = text.codePointAt(end)
+            val n = when { cp < 0x80 -> 1; cp < 0x800 -> 2; cp < 0x10000 -> 3; else -> 4 }
+            if (bytes + n > maxBytes) break
+            bytes += n
+            end += Character.charCount(cp)
+        }
+        return text.substring(0, end)
+    }
+
+    /**
+     * The frame that takes notification [id] off the watch's list, as its own app sends it when the notification is
+     * gone from the phone: the id, event 2, then zeros (no alert, type 0, no time, four empty fields). 30 bytes.
+     */
+    fun encodeDeletePacket(id: Int): ByteArray = idBytes(id) + byteArrayOf(0x02) + ByteArray(25)
+
     fun encodeNotificationPacket(data: AppNotification): ByteArray =
         buildList {
             // Bytes 0-3: the notification id, low byte first (the watch keeps notifications in its list by id; every
             // frame had id 0). Byte 4: 0 = add (2 = delete). Byte 5: 1 = alert. Field meaning learned from Gadgetbridge's GBX-100 behaviour; unproven on the H5600.
             addAll(idBytes(data.id).toList())
             add(0x00)
-            add(0x01)
+            add(if (data.alert) 0x01 else 0x00)
             add(data.type.value.toByte())
             addAll(data.timestamp.toByteArray(Charsets.US_ASCII).toList())
-            addAll(writeLengthPrefixedString(data.app).toList())
-            addAll(writeLengthPrefixedString(data.title).toList())
-            addAll(writeLengthPrefixedString(data.shortText).toList())
-            addAll(writeLengthPrefixedString(data.text).toList())
+            // Each field cut to the watch's size for it (40, 40, 40 and 250 bytes on the GBX-H5600).
+            val fields = listOf(data.app, data.title, data.shortText, data.text)
+            fields.zip(WATCH_LIMITS).forEach { (text, limit) -> addAll(writeLengthPrefixedString(cut(text, limit.second)).toList()) }
         }.toByteArray()
 }
 

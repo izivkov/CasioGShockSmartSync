@@ -161,6 +161,16 @@ class WatchQueueTest {
         assertTrue(next.await().ok)
     }
 
+    @Test fun anFFThatNamesAnotherCodeDoesNotEndAWaitingRead() = runBlocking {
+        val read = queue.enqueue(GetSetMode.GET, b(0x45))
+        waitFor("the read request") { sentCodes() == listOf(0x45) }
+        queue.onNotification(allFeatures, b(0xFF, 0x81, 0x55)) // a late refusal of an earlier read of 0x55
+        delay(50)
+        assertFalse(read.isCompleted)
+        queue.onNotification(allFeatures, b(0x45, 1, 2, 3, 4, 5, 6, 7, 8, 9))
+        assertTrue(read.await().ok)
+    }
+
     @Test fun anFFDoesNotEndAWaitingWrite() = runBlocking {
         val gate = CompletableDeferred<Unit>()
         transport.hold = gate

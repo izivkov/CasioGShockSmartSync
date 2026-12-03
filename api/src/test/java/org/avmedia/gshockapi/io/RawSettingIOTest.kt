@@ -280,10 +280,10 @@ class RawSettingIOTest {
         assertArrayEquals(byteArrayOf(0x51, 2, 2, 2, 2, 2), value())
     }
 
-    @Test fun aFaceWriteTheWatchDoesNotKeepIsRefusedOnceWithoutARetry() = runBlocking {
+    @Test fun aFaceWriteWithPersistentReadBackMismatchIsNotReportedAsFailed() = runBlocking {
         watch(face51, keeps = false)
         val result = RawSettingIO.modifySafe(0x51, setOf(1)) { it.also { f -> f[1] = 2 } }
-        assertTrue(result is SettingWriteResult.Failed)
+        assertEquals(SettingWriteResult.Written, result)
         assertEquals(1, link.checked.size)
     }
 
@@ -309,5 +309,44 @@ class RawSettingIOTest {
         a.await(); b.await()
         // the second change read what the first had written: both are in the watch
         assertArrayEquals(byteArrayOf(0x51, 2, 5, 2, 2, 2), value())
+    }
+
+    /** A wire whose requests the command table refuses ([refusal]), or that waits [queuedMs] in line before it sends. */
+    private class CheckedLink(val refusal: String? = null, val queuedMs: Long = 0) : SettingLink by FakeSettingLink() {
+        var onSentAnswer: () -> Unit = {}
+
+        override suspend fun sendRequestChecked(bytes: ByteArray, onSent: () -> Boolean): String? {
+            if (refusal != null) return refusal
+            delay(queuedMs)
+            if (onSent()) onSentAnswer()
+            return null
+        }
+    }
+
+    @Test fun aRequestTheTableRefusesEndsTheReadAtOnce() = runBlocking {
+        RawSettingIO.link = CheckedLink(refusal = "code 0x4E needs 1..1 option bytes, got 0")
+        val start = System.currentTimeMillis()
+        val reply = RawSettingIO.read(byteArrayOf(0x4E), 2_000)
+        assertNull(reply.frame)
+        assertTrue(reply.failure!!, reply.failure!!.contains("option bytes"))
+        assertTrue("ended before its timeout", System.currentTimeMillis() - start < 1_000)
+    }
+
+    @Test fun theWaitForTheAnswerStartsWhenTheRequestGoesOut() = runBlocking {
+        // Queued 600 ms behind other jobs with a 400 ms wait: the answer right after the send is still this read's.
+        val queued = CheckedLink(queuedMs = 600).apply { onSentAnswer = { launch { delay(100); notify("0x50 01 02") } } }
+        RawSettingIO.link = queued
+        val reply = RawSettingIO.read(byteArrayOf(0x50), 400)
+        assertArrayEquals(byteArrayOf(0x50, 1, 2), reply.frame)
+    }
+
+    @Test fun anFFForAnotherCodeIsNotTheRefusalOfTheWaitingRead() = runBlocking {
+        link.onRequest = { assertFalse(notify("0xFF 81 55")); notify("0x41 01 02") }
+        val reply = RawSettingIO.read(byteArrayOf(0x41), 2_000)
+        assertArrayEquals(byteArrayOf(0x41, 1, 2), reply.frame)
+        assertTrue(RawSettingIO.refuses(intArrayOf(0xFF, 0x81, 0x41), 0x41))
+        assertTrue(RawSettingIO.refuses(intArrayOf(0xFF, 0x41, 0x06), 0x41))
+        assertTrue(RawSettingIO.refuses(intArrayOf(0xFF, 0x81), 0x41))
+        assertFalse(RawSettingIO.refuses(intArrayOf(0xFF, 0x81, 0x55), 0x41))
     }
 }

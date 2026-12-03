@@ -29,6 +29,8 @@ object RawSettingIO {
 
     fun failureStatus(ints: IntArray, code: Int): Int = LinkRawSettings.failureStatus(ints, code)
 
+    fun refuses(ints: IntArray, code: Int): Boolean = LinkRawSettings.refuses(ints, code)
+
     suspend fun request(code: Int): IntArray = settings.request(code)
 
     /** [fresh]: sent for this call, never joined to a read already asked for (every write's read is fresh). */

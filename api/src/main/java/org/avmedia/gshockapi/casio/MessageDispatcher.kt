@@ -8,7 +8,6 @@ package org.avmedia.gshockapi.casio
 
 import android.os.Build
 import androidx.annotation.RequiresApi
-import org.avmedia.gshockapi.io.ExerciseIO
 import org.avmedia.gshockapi.protocols.WatchProtocol
 import org.json.JSONObject
 import timber.log.Timber
@@ -19,13 +18,6 @@ import timber.log.Timber
  */
 @RequiresApi(Build.VERSION_CODES.O)
 object MessageDispatcher {
-    /** The actions that are not per link yet (other models): they reach the single-watch objects. */
-    private val singleWatchSenders: Map<String, (String) -> Unit> =
-        mapOf(
-            "GET_EXERCISE_PROFILE" to { ExerciseIO.sendToWatch(it) },
-            "SET_EXERCISE_PROFILE" to { ExerciseIO.sendToWatchSet(it) },
-        )
-
     private fun extractAction(message: String): String? =
         runCatching { JSONObject(message).getString("action") }
             .onFailure { Timber.e("Failed to parse action from message: $message") }
@@ -36,7 +28,6 @@ object MessageDispatcher {
         val dispatcher = WatchLink.dispatcher
         when {
             dispatcher.sends(action) -> dispatcher.sendToWatch(message)
-            action in singleWatchSenders -> singleWatchSenders.getValue(action)(message)
             else -> Timber.e("No sender registered for action: $action")
         }
     }
@@ -49,7 +40,8 @@ object MessageDispatcher {
         data: String,
         protocol: WatchProtocol? = null,
     ) {
-        val dispatcher = WatchLink.dispatcher
+        // The link of the watch that sent it.
+        val dispatcher = WatchLink.receiving().dispatcher
         if (protocol == null) dispatcher.onReceived(data, source = WatchLink.currentSource())
         else dispatcher.onReceived(data, protocol, WatchLink.currentSource())
     }

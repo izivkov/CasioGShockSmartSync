@@ -225,6 +225,73 @@ object SettingsIOFunctional {
     }
 
     /**
+     * The frame bytes ([0] is the code) that [applyTo] may change: the flags of byte 1, the light byte 2, the date
+     * format 4, the language 5, the font 8 and the sound and vibration byte 12.
+     */
+    val OWNED_BYTES: Set<Int> = setOf(1, 2, 4, 5, 8, 12)
+
+    /**
+     * Pure: [frame] (as read from the watch) with the fields present in [settings] put in, and nothing else changed.
+     * [encode] builds a whole frame from zeros, so bytes the settings model does not own are lost: on a DW-H5600 the
+     * low bits of byte 12 (length unit, step reminder) and bytes 13 to 16 (night window) would be reset. A field that
+     * [settings] (the settings model by field name) does not carry keeps the value of [frame].
+     * From upstream 3e55450 (Ivo Zivkov), with the model passed in instead of read from the one watch.
+     */
+    fun applyTo(frame: IntArray, settings: Map<String, Any?>, info: WatchInfo.ModelInfo): IntArray {
+        val out = frame.copyOf()
+        val extended = out.size == 17
+
+        fun flag(index: Int, mask: Int, on: Boolean) {
+            out[index] = if (on) out[index] or mask else out[index] and mask.inv()
+        }
+
+        fun bool(name: String): Boolean? = settings[name] as? Boolean
+
+        fun text(name: String): String? = settings[name] as? String
+
+        // Byte 1: a set bit means "off" for tone, auto light, power saving and do not disturb, "on" for 24 hours.
+        if (!info.hasTimeFormat) {
+            flag(1, MASK_24_HOURS, true)
+        } else {
+            text("timeFormat")?.let { flag(1, MASK_24_HOURS, it == "24h") }
+        }
+        val soundAndVibrationByte = info.vibrate && extended
+        bool("buttonTone")?.let { on ->
+            if (soundAndVibrationByte) {
+                flag(12, SOUND_ONLY, on)
+            } else {
+                flag(1, MASK_BUTTON_TONE_OFF, !on)
+            }
+        }
+        if (soundAndVibrationByte) {
+            bool("keyVibration")?.let { flag(12, VIBRATION_ONLY, it) }
+            bool("hourlyChime")?.let { flag(12, CHIME, it) }
+        }
+        if (info.hasAutoLight) bool("autoLight")?.let { flag(1, MASK_AUTO_LIGHT_OFF, !it) }
+        bool("powerSavingMode")?.let { flag(1, POWER_SAVING_MODE, !it) }
+        if (info.findButtonUserDefined) bool("DnD")?.let { flag(1, DO_NOT_DISTURB_OFF, !it) }
+        // Byte 2: bit 0 is the long light duration; the other bits stay.
+        text("lightDuration")?.let { flag(2, LIGHT_DURATION_LONG, it == "4s" || it == "3s") }
+        if (extended && info.hasMultipleFonts) text("font")?.let { flag(8, FONT_CLASSIC_MASK, it == "Classic") }
+        if (info.hasDateFormat) text("dateFormat")?.let { out[4] = if (it == "DD:MM") 1 else 0 }
+        if (info.weekLanguageSupported) {
+            text("language")?.let {
+                out[5] =
+                    when (it) {
+                        "English" -> 0
+                        "Spanish" -> 1
+                        "French" -> 2
+                        "German" -> 3
+                        "Italian" -> 4
+                        "Russian" -> 5
+                        else -> 0
+                    }
+            }
+        }
+        return out
+    }
+
+    /**
      * Pure command builder: Creates fetch command for settings.
      */
     fun buildFetchCommand(): ByteArray =

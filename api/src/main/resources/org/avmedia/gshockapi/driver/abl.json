@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "kind": "watch-driver",
+  "id": "abl",
+  "family": "standard",
+  "title": "ABL family: ABL-100WE, F-B100W, BSA-B100 (step counter, no world cities, home time, battery, date order or weekday language)",
+  "code_driver": "org.avmedia.gshockapi.driver.StandardDriver",
+  "about": "The frames of the standard file (standard.json) for the ABL_100, F_B100 and BSA_B100 entries of the model table: the step counter (today's step code), and none of auto light, date order, weekday language, world cities, home time, DST, battery level, temperature or reminders (the old settings code neither reads nor sets their bits for these models; here those bits stay as the watch has them). Every layout here is the one of the library's code for these models today (StandardProtocol, SettingsIO, TimeAdjustmentIO, AlarmsIO, StepCounterIO), nothing more. Frame positions count the command code as byte 0. The exercise profile (ABL-100WE, F-B100W) has no key: it stays on today's code. Every 0x13 setting needs a frame of at least 6 bytes, as in gmw.json (the watches send 17); the old decoder of these models also read a frame of 3 to 5 bytes.",
+  "keeps_connection": false,
+  "models": [
+    { "name": "ABL-100WE", "note": "WatchInfo model ABL_100; exercise profile on today's code (WatchApi.getExerciseProfile, ExerciseIO)." },
+    { "name": "F-B100W", "note": "WatchInfo model F_B100; exercise profile on today's code (WatchApi.getExerciseProfile, ExerciseIO)." },
+    { "name": "BSA-B100", "note": "WatchInfo model BSA_B100; no exercise profile." }
+  ],
+  "facts": {
+    "alarm_count": 5,
+    "world_cities": 2,
+    "dst_states": 1,
+    "light_durations": { "short": "1.5s", "long": "3s" }
+  },
+  "capabilities": [
+    "time.sync", "time.format", "time.adjustment", "time.adjustment_minutes", "light.duration", "power.saving_mode", "sound.button_tone",
+    "sound.hourly_signal", "alarms", "steps.today", "connection.button"
+  ],
+  "code_only": {
+    "time.sync": "The time as today's link time code writes it (these models have no world cities or home time; the link code decides from the model table).",
+    "sound.button_tone": "0x13 byte 1 bit 0x02 (set means off) and, in a frame long enough, byte 12 bit 0x04 (set means on): the old encoder writes both.",
+    "steps.today": "Today's steps, read with today's step counter code.",
+    "connection.button": "The 0x10 answer of this connection: the button that started it."
+  },
+  "settings": [
+    { "key": "time.format", "type": "choice", "code": "0x13", "byte": 1, "mask": "0x01", "min_length": 6, "values": {"12h": 0, "24h": 1} },
+    { "key": "power.saving_mode", "type": "bool", "code": "0x13", "byte": 1, "mask": "0x10", "invert": true, "min_length": 6,
+      "note": "Set bit means off." },
+    { "key": "light.duration", "type": "choice", "code": "0x13", "byte": 2, "mask": "0x01", "min_length": 6, "values": {"short": 0, "long": 1},
+      "note": "Short is 1.5 s, long 3 s (the model table). The old encoder writes the whole byte (0 or 1); here only bit 0 changes." },
+    { "key": "time.adjustment", "type": "bool", "code": "0x11", "byte": 12, "mask": "0x80", "invert": true, "min_length": 14,
+      "note": "Set bit means off; bits 0 to 6 stay, as in the old encoder." },
+    { "key": "time.adjustment_minutes", "type": "uint", "code": "0x11", "byte": 13, "min_length": 14, "min": 0, "max": 59,
+      "note": "The old decoder reads a value over 59 as 30; here it is unknown." },
+    { "key": "sound.hourly_signal", "type": "bool", "code": "0x15", "byte": 1, "mask": "0x80", "min_length": 5,
+      "note": "The hourly signal is bit 0x80 of the first alarm (the model has no chime in its settings)." },
+    {
+      "key": "alarms",
+      "type": "records",
+      "record_size": 4,
+      "frames": [
+        { "code": "0x15", "offset": 1, "count": 1 },
+        { "code": "0x16", "offset": 1, "count": 4, "note": "Alarms 2 to 5." }
+      ],
+      "fields": [
+        { "name": "hourly_chime", "type": "bool", "byte": 0, "mask": "0x80" },
+        { "name": "enabled", "type": "bool", "byte": 0, "mask": "0x40" },
+        { "name": "one_time", "type": "bool", "byte": 0, "mask": "0x20" },
+        { "name": "hour", "type": "uint", "byte": 2, "max": 23 },
+        { "name": "minute", "type": "uint", "byte": 3, "max": 59 }
+      ],
+      "fixed": { "1": "0x40" },
+      "note": "As the old writer: one_time only on an alarm that is on, never on the first (the driver's code); the hourly chime bit on any slot that has it."
+    }
+  ]
+}

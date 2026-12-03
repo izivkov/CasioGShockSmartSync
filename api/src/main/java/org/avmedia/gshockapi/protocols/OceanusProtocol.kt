@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
-import org.avmedia.gshockapi.ble.Connection
 import org.avmedia.gshockapi.ble.GetSetMode
 import org.avmedia.gshockapi.casio.CasioTimeZoneHelper
 import org.avmedia.gshockapi.io.TimeAdjustmentIO
@@ -36,7 +35,12 @@ object OceanusProtocol : StandardProtocol() {
 
     /** Its own answers win over a link's time reads too. */
     override fun linkHandlers(link: WatchLink): Map<Int, (String) -> Unit> =
-        super.linkHandlers(link) + own + (0x11 to { data: String -> OceanusIO.onReceived(data); link.io.timeAdjustment.onReceived(data) })
+        super.linkHandlers(link) +
+            mapOf(
+                0x1D to link.io.oceanus::onReceived,
+                0x1E to link.io.oceanus::onReceived,
+                0x11 to { data: String -> link.io.oceanus.onReceived(data); link.io.timeAdjustment.onReceived(data) },
+            )
 
     private val own: Map<Int, (String) -> Unit>
         get() =
@@ -51,7 +55,7 @@ object OceanusProtocol : StandardProtocol() {
                     },
                 )
 
-    /** The Oceanus script has only its single-watch adapter ([OceanusIO]) so far. */
+    /** The Oceanus script, on this watch's own link ([LinkOceanus]). */
     override suspend fun setTime(
         link: WatchLink,
         timeMs: Long?,
@@ -63,11 +67,10 @@ object OceanusProtocol : StandardProtocol() {
             return
         }
 
-        singleWatchOnly(link, "The Oceanus time sync")
         val casioTimeZone = link.time.casioTimezone
         val zoneId = casioTimeZone.zoneId
         val homeZone = OceanusTimeSync.homeZone(zoneId, casioTimeZone.dstRules, Instant.now())
-        OceanusTimeSync.run(OceanusIO, homeZone) {
+        OceanusTimeSync.run(link.io.oceanus, homeZone) {
             val ms = timeMs ?: (Clock.systemDefaultZone().millis() + (offset ?: 0L))
             LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zoneId)
         }
@@ -79,11 +82,10 @@ object OceanusProtocol : StandardProtocol() {
      */
     override suspend fun onInitialized(link: WatchLink) {
         if (link.button.getConnectionKind() != OceanusTimeSync.PAIRING_KIND) return
-        singleWatchOnly(link, "The Oceanus pairing")
         val zoneId = ZoneId.systemDefault()
         val rule = CasioTimeZoneHelper.findTimeZone(zoneId.id).dstRules
         runCatching {
-            OceanusTimeSync.run(OceanusIO, OceanusTimeSync.homeZone(zoneId, rule, Instant.now()), pairing = true) {
+            OceanusTimeSync.run(link.io.oceanus, OceanusTimeSync.homeZone(zoneId, rule, Instant.now()), pairing = true) {
                 LocalDateTime.now(zoneId)
             }
         }.onSuccess { Timber.i("OceanusProtocol: paired") }
@@ -302,14 +304,16 @@ object OceanusTimeSync {
 }
 
 /**
- * Imperative shell: reads one reply at a time from the watch, with a timeout,
- * and writes in call order.
+ * Imperative shell of one watch: reads one reply at a time from that watch, with a timeout, and writes in call order,
+ * on its own link. Made only by its link's [org.avmedia.gshockapi.io.LinkIO].
  */
 @RequiresApi(Build.VERSION_CODES.O)
-object OceanusIO : OceanusLink {
-    private const val TIMEOUT_MS = 5_000L
+class LinkOceanus internal constructor(private val link: WatchLink) : OceanusLink {
+    private companion object {
+        const val TIMEOUT_MS = 5_000L
+    }
 
-    private data class Pending(
+    private class Pending(
         val prefix: ByteArray,
         val reply: CompletableDeferred<ByteArray>,
     )
@@ -317,11 +321,18 @@ object OceanusIO : OceanusLink {
     @Volatile
     private var pending: Pending? = null
 
+    /** A write as a command job on this link: true when the watch took it. */
+    private suspend fun writeInOrder(handle: GetSetMode, data: ByteArray): Boolean =
+        when (val out = link.command(handle, data.copyOf()).await()) {
+            is org.avmedia.gshockapi.link.JobOutcome.Done -> out.value.ok
+            is org.avmedia.gshockapi.link.JobOutcome.Failed -> false
+        }
+
     override suspend fun read(request: ByteArray): ByteArray {
         val deferred = CompletableDeferred<ByteArray>()
         synchronized(this) { pending = Pending(request, deferred) }
         try {
-            if (withTimeoutOrNull(TIMEOUT_MS) { Connection.writeInOrder(GetSetMode.GET, request) } != true) {
+            if (withTimeoutOrNull(TIMEOUT_MS) { writeInOrder(GetSetMode.GET, request) } != true) {
                 throw OceanusSyncException("Read request not sent: ${Utils.fromByteArrayToHexStrWithSpaces(request)}")
             }
             return withTimeoutOrNull(TIMEOUT_MS) { deferred.await() }
@@ -332,7 +343,7 @@ object OceanusIO : OceanusLink {
     }
 
     override suspend fun write(command: ByteArray) {
-        if (withTimeoutOrNull(TIMEOUT_MS) { Connection.writeInOrder(GetSetMode.SET, command) } != true) {
+        if (withTimeoutOrNull(TIMEOUT_MS) { writeInOrder(GetSetMode.SET, command) } != true) {
             throw OceanusSyncException("Write failed: ${Utils.fromByteArrayToHexStrWithSpaces(command)}")
         }
     }
@@ -347,4 +358,17 @@ object OceanusIO : OceanusLink {
             }
         }
     }
+}
+
+/** The single-watch Oceanus link: the [LinkOceanus] of the single-watch link. Each watch's own is `link.io.oceanus`. */
+@RequiresApi(Build.VERSION_CODES.O)
+object OceanusIO : OceanusLink {
+    @Suppress("DEPRECATION")
+    private val one: LinkOceanus get() = org.avmedia.gshockapi.casio.WatchLink.single.io.oceanus
+
+    override suspend fun read(request: ByteArray): ByteArray = one.read(request)
+
+    override suspend fun write(command: ByteArray) = one.write(command)
+
+    fun onReceived(data: String) = one.onReceived(data)
 }

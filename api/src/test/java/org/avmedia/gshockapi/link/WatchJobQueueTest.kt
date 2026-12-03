@@ -215,6 +215,27 @@ class WatchJobQueueTest {
     }
 
     /** Only the first turn waits: a transfer that gave way to a tap goes on at once after it. */
+    /** The field log of 0.1.206: a LifeLog read waited 13.5 s; its job now says what for (the jobs first, the quiet after them). */
+    @Test fun aJobTellsWhatItWaitedFor() = runBlocking {
+        val gatt = FakeGatt()
+        val link = readyLink(links, "A", gatt)
+        val alone = link.submit(spec("alone", JobPriority.BACKGROUND)) { waited }.await()
+        assertEquals(JobOutcome.Done(JobWait(0, 0L)), alone)
+        val gate = CompletableDeferred<Unit>()
+        val holding = CompletableDeferred<Unit>()
+        val blocker = link.submit(spec("blocker", JobPriority.COMMAND).copy(settleMs = 300)) { holding.complete(Unit); gate.await() }
+        holding.await()
+        val quiet = link.submit(spec("transfer", JobPriority.BACKGROUND).copy(startsQuiet = true)) { waited }
+        val command = link.submit(spec("command", JobPriority.COMMAND).copy(settleMs = 300)) { exchange(GetSetMode.CONVOY, bytes(0x31)) }
+        gate.complete(Unit)
+        blocker.await()
+        command.await()
+        val waited = (quiet.await() as JobOutcome.Done).value!!
+        // The blocker already had the link when the transfer was asked: only the command went first.
+        assertEquals(1, waited.jobsFirst)
+        assertTrue("quiet ${waited.quietMs} ms", waited.quietMs in 250..2_000)
+    }
+
     @Test fun aQuietJobThatGaveWayGoesOnWithoutWaitingAgain() = runBlocking {
         val gatt = FakeGatt()
         val link = readyLink(links, "A", gatt)

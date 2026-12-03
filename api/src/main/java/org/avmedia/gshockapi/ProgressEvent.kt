@@ -88,6 +88,8 @@ object ProgressEvents {
         val eventMap: Map<String, Events> = emptyMap(),
         val reverseEventMap: Map<Events, String> = emptyMap(),
         val payloadMap: Map<String, Any?> = emptyMap(),
+        /** The watch (Bluetooth address) each event name was last sent for; absent for an event of no watch. */
+        val addressMap: Map<String, String?> = emptyMap(),
     )
 
     private var state: State = buildInitialState()
@@ -136,6 +138,13 @@ object ProgressEvents {
         eventName: String,
         payload: Any?,
     ): State = current.copy(payloadMap = current.payloadMap + (eventName to payload))
+
+    /** Pure: derive a new State with the watch of an event name set. */
+    private fun stateWithAddress(
+        current: State,
+        eventName: String,
+        address: String?,
+    ): State = current.copy(addressMap = current.addressMap + (eventName to address))
 
     // =========================================================================
     // Subscriber
@@ -189,10 +198,19 @@ object ProgressEvents {
     ): Job {
         val actionMap = eventActions.associateBy { it.label }
         return CoroutineScope(Dispatchers.Main).launch {
-            eventsFlow.collect { (event, _) ->
+            eventsFlow.collect { sent ->
                 try {
-                    state.reverseEventMap[event]?.let { eventName ->
-                        actionMap[eventName]?.action?.invoke()
+                    state.reverseEventMap[sent.event]?.let { eventName ->
+                        val action = actionMap[eventName]?.action ?: return@let
+                        // While the action runs, its event's payload and watch are the ones it was sent with (another
+                        // watch's event of the same name may have come since).
+                        val before = delivering.get()
+                        delivering.set(Delivery(eventName, sent.payload, sent.address))
+                        try {
+                            action.invoke()
+                        } finally {
+                            delivering.set(before)
+                        }
                     }
                 } catch (throwable: Throwable) {
                     Timber.d("Error in subscriber '$label': $throwable")
@@ -203,10 +221,17 @@ object ProgressEvents {
     }
 
     // =========================================================================
-    // Flow — carries (event token, payload) pairs so payload is never mutated
+    // Flow — carries (event token, payload, watch) so payload is never mutated
     // =========================================================================
 
-    private val eventsFlow = MutableSharedFlow<Pair<Events, Any?>>(replay = 10)
+    private class Sent(val event: Events, val payload: Any?, val address: String?)
+
+    private val eventsFlow = MutableSharedFlow<Sent>(replay = 10)
+
+    /** The event an action is running for (on the subscriber's thread), with what it was sent with. */
+    private class Delivery(val eventName: String, val payload: Any?, val address: String?)
+
+    private val delivering = ThreadLocal<Delivery?>()
 
     // =========================================================================
     // Imperative Shell
@@ -229,24 +254,49 @@ object ProgressEvents {
     fun onNext(
         eventName: String,
         payload: Any? = null,
+    ) = onNext(eventName, payload, null)
+
+    /**
+     * Broadcast an event of the watch with Bluetooth [address] (null: an event of no watch). An action reads it with
+     * [getAddress]; with several watches connected it tells whose event it is.
+     */
+    fun onNext(
+        eventName: String,
+        payload: Any?,
+        address: String?,
     ) {
         if (!state.eventMap.containsKey(eventName)) {
             state = stateWithEvent(state, eventName)
         }
-        state = stateWithPayload(state, eventName, payload)
+        state = stateWithAddress(stateWithPayload(state, eventName, payload), eventName, address)
 
         val event = state.eventMap[eventName] ?: return
 
         CoroutineScope(Dispatchers.Main).launch {
-            eventsFlow.emit(event to payload)
+            eventsFlow.emit(Sent(event, payload, address))
         }
     }
 
     /** Retrieve the [Events] token for a given name, or null if not registered. */
     operator fun get(eventName: String): Events? = state.eventMap[eventName]
 
-    /** Retrieve the last payload broadcast for a given event name. */
-    fun getPayload(eventName: String): Any? = state.payloadMap[eventName]
+    /**
+     * The payload of [eventName]: inside an action for that event, the one it was sent with; elsewhere the last one
+     * broadcast.
+     */
+    fun getPayload(eventName: String): Any? {
+        val d = delivering.get()
+        return if (d != null && d.eventName == eventName) d.payload else state.payloadMap[eventName]
+    }
+
+    /**
+     * The watch (Bluetooth address) of [eventName]: inside an action for that event, the one it was sent for; elsewhere
+     * the last one. Null for an event of no watch, or one sent without its watch.
+     */
+    fun getAddress(eventName: String): String? {
+        val d = delivering.get()
+        return if (d != null && d.eventName == eventName) d.address else state.addressMap[eventName]
+    }
 
     /**
      * Store a payload for an event without broadcasting it.

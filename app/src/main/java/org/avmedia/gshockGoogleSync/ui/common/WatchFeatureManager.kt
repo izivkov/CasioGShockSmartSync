@@ -46,7 +46,7 @@ class WatchFeatureManager @Inject constructor(
         "locale.time_format" to { WatchInfo.hasTimeFormat },
         "locale.week_language" to { WatchInfo.weekLanguageSupported },
         "settings.power_saving" to { WatchInfo.hasPowerSavingMode },
-        "settings.do_not_disturb" to { WatchInfo.hasDoNotDisturb },
+        "settings.do_not_disturb" to { WatchInfo.findButtonUserDefined },
         "settings.multiple_fonts" to { WatchInfo.hasMultipleFonts },
         "light.auto_light" to { WatchInfo.hasAutoLight },
         "light.duration" to { WatchInfo.hasLight },

@@ -14,6 +14,9 @@ class LinkTransfers internal constructor(link: WatchLink) {
     /** The tide record sent to this link's watch. */
     val tide: H5600TideSender = H5600TideSender(link)
 
+    /** The GMW-B5000 family's watch status transfer (battery bars, time stamp). */
+    val watchStatus: LinkGmwStatus = LinkGmwStatus(link)
+
     /** True while a LifeLog or workout transfer runs on this link. */
     val busy: Boolean get() = lifeLog.isActive || workouts.isActive
 }

@@ -80,6 +80,28 @@ class LinkDispatchTest {
         assertEquals(emptyList<String>(), gattB.writes())
     }
 
+    /** A 0x28 that no read of A waits for is A's watch's own notice; the answer to A's read is not. */
+    @Test fun anUnaskedConditionIsANoticeOfItsLinkAndAnAnswerIsNot(): Unit = runBlocking {
+        val gattA = FakeGatt()
+        val a = readyLink(links, "A", gattA)
+        val got = java.util.concurrent.CopyOnWriteArrayList<org.avmedia.gshockapi.io.WatchDataTap.Read>()
+        org.avmedia.gshockapi.io.WatchDataTap.sink = { got += it }
+        try {
+            a.dispatcher.onReceived("28 06 1D 00 00 F7 00 01 00 01", H5600Protocol)
+            assertEquals(listOf("notice"), got.map { it.kind })
+            assertEquals("A", got.single().watch)
+            a.connection.keepAlive.writer.request(0x28)
+            waitUntil("0x28 asked on A") { gattA.writes().contains("w 28") }
+            a.dispatcher.onReceived("28 06 1D 00 00 F7 00 00 00 00", H5600Protocol)
+            assertEquals("the answer is no notice", 1, got.size)
+            // Another model's 0x28 (an MTG envelope) is never a notice.
+            a.dispatcher.onReceived("28 06 1D 00 00 F7 00 00 00 01", StandardProtocol)
+            assertEquals(1, got.size)
+        } finally {
+            org.avmedia.gshockapi.io.WatchDataTap.sink = null
+        }
+    }
+
     /** A tide transfer on A takes A's data request and bulk frames; the same frame on B keeps its own key. */
     @Test fun aTransferOnATakesTheChannelsOfAOnly(): Unit = runBlocking {
         val a = readyLink(links, "A", FakeGatt())

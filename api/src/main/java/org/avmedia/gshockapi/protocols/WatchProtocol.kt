@@ -68,11 +68,10 @@ interface WatchProtocol {
             ) + RAW_SETTING_CODES.associateWith { RawSettingIO::onReceived }
 
     /**
-     * The handlers of [link]'s frames: [dataReceivedHandlers] with that link's own objects (its time reads, button info
-     * and settings reads) in place of the single-watch ones. A protocol that routes more by link adds its own.
+     * The handlers of [link]'s frames: that link's own objects only, for every code of [dataReceivedHandlers] (the
+     * single-watch objects are never reached from a link). A protocol that routes more by link adds its own.
      */
-    fun linkHandlers(link: WatchLink): Map<Int, (String) -> Unit> =
-        dataReceivedHandlers + linkRoutes(link)
+    fun linkHandlers(link: WatchLink): Map<Int, (String) -> Unit> = linkRoutes(link)
 
     /** The codes [link]'s own objects answer. */
     fun linkRoutes(link: WatchLink): Map<Int, (String) -> Unit> =
@@ -101,9 +100,7 @@ interface WatchProtocol {
     fun getWatchConditionRequest(): String
 
     /*
-     * The calls below run on the [WatchLink] they are given: its own reads, writes and answers. Steps that only a
-     * single-watch adapter has (other models' time code, the exercise profile, the Oceanus script) run only on the
-     * single-watch link ([singleWatchOnly]); only H5600-family watches are multi-link for now.
+     * The calls below run on the [WatchLink] they are given: its own reads, writes and answers, for every model.
      */
 
     suspend fun setTime(
@@ -143,14 +140,4 @@ interface WatchProtocol {
     suspend fun getTimeAdjustment(link: WatchLink): TimeAdjustmentInfo
 
     suspend fun getStepCount(link: WatchLink, peek: Boolean): StepCounterData
-}
-
-/**
- * A step that only a single-watch adapter has (another model's time code, the exercise profile, the Oceanus script):
- * it runs on the single-watch link only. On any other link it throws, so it never writes to or reads from the wrong watch.
- */
-internal fun singleWatchOnly(link: WatchLink, what: String) {
-    if (!org.avmedia.gshockapi.casio.WatchLink.isTheOne(link)) {
-        throw UnsupportedOperationException("$what runs only on the single-watch link for now: only H5600-family watches are multi-link")
-    }
 }

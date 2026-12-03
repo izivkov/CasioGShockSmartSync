@@ -37,9 +37,8 @@ import java.time.ZoneId
  * watch's. Reached by the watch's key: `links.api(key)`, `links[key]?.api` or `GShockAPI.watch(key)`; made only by
  * its link.
  *
- * Only H5600-family watches are multi-link for now: the steps that only a single-watch adapter has (the GW-B5600 and
- * MTG-B1000 time code, the Oceanus script, the exercise profile, run actions) run on the single-watch link alone and
- * throw [UnsupportedOperationException] on any other link.
+ * Every model runs on its own link: the GW-B5600 and MTG-B1000 time code, the Oceanus script and the exercise profile
+ * included.
  */
 @RequiresApi(Build.VERSION_CODES.O)
 class WatchApi internal constructor(private val link: WatchLink) {
@@ -48,6 +47,12 @@ class WatchApi internal constructor(private val link: WatchLink) {
 
     /** What this watch is (name, model, address, its model's features). */
     val info: LinkWatchInfo get() = link.watchInfo
+
+    /** This watch's standard heart rate: its presence, its stream and its own measurements. */
+    val heartRate: org.avmedia.gshockapi.ble.StandardHeartRate.Watch get() = link.heartRate
+
+    /** This watch's transfer end and last disconnect. */
+    val disconnects: org.avmedia.gshockapi.ble.DisconnectReason.Watch get() = link.disconnects
 
     private val protocol: WatchProtocol get() = link.watchInfo.info.protocol
 
@@ -96,6 +101,25 @@ class WatchApi internal constructor(private val link: WatchLink) {
         return decision
     }
 
+    // Connection setup
+
+    /** True when this watch connected by itself (connection kind 13 or 14): nobody pressed a button. */
+    val automaticConnect: Boolean get() = link.connection.setup.isAutomaticConnect()
+
+    /** True once this watch's setup of the current connection is done (its first writes after a connection). */
+    val setupDone: Boolean get() = link.connection.setup.watchSetupDone
+
+    /** This watch's connection setup now: the kind of connection (null while not known), automatic, running, done. */
+    val connectionSetup: ConnectionSetupState
+        get() {
+            val setup = link.connection.setup
+            return ConnectionSetupState(setup.lastKind, setup.isAutomaticConnect(), setup.isRunning(), setup.watchSetupDone)
+        }
+
+    /** Waits up to [timeoutMs] in all for this watch's setup to be done (the library's steps idle, the watch's `47 01` in); false when it was not. */
+    suspend fun awaitSetup(timeoutMs: Long = link.connection.setup.watchSetupWaitMs): Boolean =
+        withTimeoutOrNull(timeoutMs) { link.connection.setup.awaitWatchSetup(timeoutMs) } ?: false
+
     // Button info
 
     suspend fun getPressedButton(): IO.WatchButton {
@@ -124,7 +148,25 @@ class WatchApi internal constructor(private val link: WatchLink) {
         link.io.status.requestCondition(protocol.getWatchConditionRequest())
 
     @Deprecated("Use the watch's driver", ReplaceWith("watch.get(Keys.BATTERY)", "org.avmedia.gshockapi.driver.Keys"), DeprecationLevel.WARNING)
-    suspend fun getBatteryLevel(): Int = protocol.getBatteryLevel(link)
+    suspend fun getBatteryLevel(): Int =
+        if (isGmwB5000) link.transfers.watchStatus.battery { protocol.getBatteryLevel(link) }.percent else protocol.getBatteryLevel(link)
+
+    // GMW-B5000 family
+
+    /** This watch is of the GMW-B5000 family (`gmw.json`; not the GMW-BZ5000). */
+    val isGmwB5000: Boolean get() = org.avmedia.gshockapi.io.GmwB5000.matches(link.watchInfo.name)
+
+    /** The last battery read of a GMW-B5000 family watch on this link, with its source (watch status or 0x28); null before one. */
+    val lastGmwBattery: org.avmedia.gshockapi.io.GmwBattery? get() = link.transfers.watchStatus.lastBattery
+
+    /** A fresh watch status transfer (GMW-B5000 family): its raw answer, battery bars and time stamp, or why it failed. */
+    suspend fun readWatchStatus(): org.avmedia.gshockapi.io.LinkGmwStatus.Read = link.transfers.watchStatus.read()
+
+    /** The GMW-B5000 family's fact checks on this watch: the raw 28, the watch status, 18, the 1D frames, 11 and 20. */
+    suspend fun gmwProbe(): org.avmedia.gshockapi.io.GmwProbe.Result = org.avmedia.gshockapi.io.GmwProbe.run(link)
+
+    /** The countdown timer's state in this watch's last `18` answer (byte 7), read-only; null when none said it. */
+    val timerStatus: org.avmedia.gshockapi.io.TimerStatus? get() = link.io.timer.status
 
     suspend fun getWatchTemperature(): Int = protocol.getWatchTemperature(link)
 
@@ -146,7 +188,7 @@ class WatchApi internal constructor(private val link: WatchLink) {
     suspend fun setTime(timeZone: String, timeMs: Long? = null, offsetFormSystemTime: Long? = null) {
         if (!ZoneId.getAvailableZoneIds().contains(timeZone)) {
             Timber.e("setTime: Invalid timezone $timeZone passed")
-            ProgressEvents.onNext("ApiError")
+            ProgressEvents.onNext("ApiError", null, link.watchInfo.address.ifEmpty { null })
             return
         }
         link.time.setTimezone(timeZone)
@@ -172,6 +214,17 @@ class WatchApi internal constructor(private val link: WatchLink) {
     var workoutSink: (suspend (WorkoutSession) -> Boolean)?
         get() = link.transfers.workouts.sink
         set(value) { link.transfers.workouts.sink = value }
+
+    /**
+     * [workoutSink] that is told the watch each workout is from: this watch's address when it is known (else its link's
+     * key), read when the workout is stored. The app's one sink for every watch, the single-watch link's too.
+     */
+    fun keepWorkouts(sink: suspend (watch: String, session: WorkoutSession) -> Boolean) {
+        workoutSink = { session -> sink(watchId(), session) }
+    }
+
+    /** This watch's address, else its link's key. */
+    private fun watchId(): String = link.watchInfo.address.ifEmpty { link.key }
 
     val workouts: SharedFlow<WorkoutSession> get() = link.transfers.workouts.workouts
 
@@ -244,7 +297,10 @@ class WatchApi internal constructor(private val link: WatchLink) {
 
     /** This watch bound to its driver: reads and writes are jobs on this watch's link, writes the checked read-modify-write. */
     val driver: org.avmedia.gshockapi.driver.BoundWatch
-        get() = org.avmedia.gshockapi.driver.Drivers.bind(org.avmedia.gshockapi.driver.LinkConnection(link))
+        get() = link.driver
+
+    /** The events of this watch's driver (its connection changes, buttons, data it sends): this watch's only. */
+    val events: kotlinx.coroutines.flow.Flow<org.avmedia.gshockapi.driver.WatchEvent> get() = link.events
 
     /** True when this watch's driver has [key] (`Keys.AUTO_LIGHT`, ...). */
     fun has(key: org.avmedia.gshockapi.driver.Key<*>): Boolean = driver.has(key)
@@ -257,6 +313,22 @@ class WatchApi internal constructor(private val link: WatchLink) {
 
     /** One raw settings frame (`0x45`, `0x4F`, ...) of this watch, null when it did not answer. */
     suspend fun readSettingFrame(code: Int): ByteArray? = link.rawSettings.readFrame(code)
+
+    /**
+     * One settings read of this watch by its [request] bytes: the code alone, or several bytes (`54 <activity> <item>`
+     * for an activity's item, `2E <unit>` for a tide unit). Waits up to [timeoutMs] for the first answer that starts
+     * with the request's code and that [accept] takes; a refusal (`FF`) names its status. [fresh]: sent for this call,
+     * never joined to the same request already asked for. Another watch's answer never completes it.
+     */
+    suspend fun readSetting(
+        request: ByteArray,
+        timeoutMs: Long = org.avmedia.gshockapi.io.LinkRawSettings.READ_TIMEOUT_MS,
+        fresh: Boolean = false,
+        accept: (ByteArray) -> Boolean = { true },
+    ): org.avmedia.gshockapi.io.LinkRawSettings.Reply = link.rawSettings.read(request, timeoutMs, fresh, accept)
+
+    /** Runs [block] holding this watch's lock of settings frame [code], the one its checked writes of that code hold. */
+    suspend fun <T> withSettingLock(code: Int, block: suspend () -> T): T = link.rawSettings.withLock(code, block)
 
     /** A checked change of the bytes [touched] of the settings frame [code] of this watch. */
     suspend fun modifySetting(code: Int, touched: Set<Int>, change: (ByteArray) -> ByteArray?): SettingWriteResult =
@@ -297,8 +369,30 @@ class WatchApi internal constructor(private val link: WatchLink) {
     suspend fun sendAppNotificationAndWait(notification: AppNotification): NotificationSender.Outcome =
         queueAppNotification(notification).await()
 
-    private fun queueAppNotification(notification: AppNotification): Deferred<NotificationSender.Outcome> {
-        val encoded = AppNotificationIOFunctional.encodeNotificationPacket(NotificationIds.assign(notification))
+    /**
+     * What the app does for this watch's notification list: [onStart] at each start command of the watch (`3D 00`, `01`,
+     * `02`: it sends again what is not on the watch), [onLinkEnded] when the link ended (nothing is on the watch then).
+     */
+    fun onNotificationSignals(onStart: () -> Unit, onLinkEnded: () -> Unit) {
+        link.notifications.gate.onStart = { onStart() }
+        link.notifications.onLinkEnded = onLinkEnded
+    }
+
+    /**
+     * [onNotificationSignals] that is told the watch: this watch's address when it is known (else its link's key), read
+     * when the signal comes. The app's one handler for every watch, the single-watch link's too.
+     */
+    fun onWatchNotificationSignals(onStart: (watch: String) -> Unit, onLinkEnded: (watch: String) -> Unit) =
+        onNotificationSignals({ onStart(watchId()) }, { onLinkEnded(watchId()) })
+
+    /** Takes the notification with [id] off the watch's list (the delete frame); the outcome as for a text. */
+    suspend fun deleteAppNotification(id: Int): NotificationSender.Outcome =
+        queueFrame(AppNotificationIOFunctional.encodeDeletePacket(id)).await()
+
+    private fun queueAppNotification(notification: AppNotification): Deferred<NotificationSender.Outcome> =
+        queueFrame(AppNotificationIOFunctional.encodeNotificationPacket(NotificationIds.assign(notification)))
+
+    private fun queueFrame(encoded: ByteArray): Deferred<NotificationSender.Outcome> {
         val encrypted = AppNotificationIOFunctional.xorEncodeBuffer(encoded, 0xFF)
         val sender = link.notifications.sender
         sender.spacingMs = if (protocol === H5600Protocol) H5600_TEXT_SPACING_MS else TEXT_SPACING_MS
@@ -313,9 +407,7 @@ class WatchApi internal constructor(private val link: WatchLink) {
 
     /** An outbound action (`{action: "GET_ALARMS"}`) carried out on this watch. */
     fun sendMessage(message: String) {
-        // The single-watch link also carries the actions that are not per link yet (the exercise profile).
-        if (org.avmedia.gshockapi.casio.WatchLink.isTheOne(link)) org.avmedia.gshockapi.casio.MessageDispatcher.sendToWatch(message)
-        else link.dispatcher.sendToWatch(message)
+        link.dispatcher.sendToWatch(message)
     }
 
     fun resetHand() = sendMessage("{action: \"RESET_HAND\", value: \"\"}")
@@ -328,3 +420,15 @@ class WatchApi internal constructor(private val link: WatchLink) {
         const val TEXT_SPACING_MS = 500L
     }
 }
+
+/** One watch's connection setup at one moment ([WatchApi.connectionSetup]). */
+data class ConnectionSetupState(
+    /** The kind of the last `0x10` answer of this connection; null while it is not known. */
+    val kind: Int?,
+    /** The watch connected by itself (kind 13 or 14). */
+    val automatic: Boolean,
+    /** The setup's own steps wait for the watch's answers. */
+    val running: Boolean,
+    /** The setup of this connection is done. */
+    val done: Boolean,
+)

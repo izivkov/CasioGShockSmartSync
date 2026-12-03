@@ -20,6 +20,10 @@ class LinkDispatcher internal constructor(private val link: WatchLink) {
      * known). [protocol]: this link's own model's, unless a test names one.
      */
     fun onReceived(data: String, protocol: WatchProtocol = link.watchInfo.info.protocol, source: UUID? = null) {
+        // A GMW-B5000 watch status transfer that runs takes its watch's 0023 and 0024 notifications (none otherwise).
+        if (link.transfers.watchStatus.offer(data, source)) return
+        // A 0x28 of a LifeLog watch that no read of ours waits for: the watch's own notice (LifeLog waiting, do not change).
+        if (protocol === org.avmedia.gshockapi.protocols.H5600Protocol) noticeOf(data, source)
         // The answer to a settings read that waits goes to that read; everything else is dispatched as usual.
         if (link.rawSettings.offer(data)) return
         val key = protocol.linkKey(link, data, source) ?: return
@@ -30,6 +34,16 @@ class LinkDispatcher internal constructor(private val link: WatchLink) {
             return
         }
         handler(protocol.unwrapPayload(data, key))
+    }
+
+    /** A `0x28` on the settings characteristic: an answer to a read of this link, or the watch's own notice (logged, copied). */
+    private fun noticeOf(data: String, source: UUID?) {
+        val bytes = runCatching { org.avmedia.gshockapi.io.h5600Bytes(data) }.getOrNull() ?: return
+        if (bytes.size <= org.avmedia.gshockapi.io.WatchCondition.LIFELOG_POSITION || bytes[0] != org.avmedia.gshockapi.io.WatchCondition.CODE.toByte()) return
+        if (org.avmedia.gshockapi.io.H5600WorkoutReader.channelOf(source, data) != org.avmedia.gshockapi.io.H5600Channel.STATUS) return
+        if (!link.conditions.unasked()) return
+        ConnectionKeepAlive.log("0x28 from the watch, unasked: ${org.avmedia.gshockapi.io.WatchCondition.bytesLine(bytes)}")
+        org.avmedia.gshockapi.io.WatchDataTap.notice(link.watchInfo.name, link.key, bytes)
     }
 
     /** An outbound message of this link (`{action: "GET_ALARMS"}`): the link's own object for its action carries it out. */

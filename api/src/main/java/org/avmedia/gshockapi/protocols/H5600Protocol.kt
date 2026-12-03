@@ -40,7 +40,8 @@ object H5600Protocol : StandardProtocol() {
             return if (channel == H5600Channel.STATUS) first else channel.key
         }
         if (!transfers.lifeLog.isActive) return first
-        val channel = H5600LifeLogReader.channelOf(data)
+        // The characteristic decides when the connection code said; the guess from the bytes is the fallback.
+        val channel = if (source == null) H5600LifeLogReader.channelOf(data) else H5600WorkoutReader.channelOf(source, data)
         // A status notification belongs to the transfer only while one of its setup requests is waiting.
         // Anything else on status (such as the button info reply) goes through the normal routing.
         return if (channel == H5600Channel.STATUS && !transfers.lifeLog.isAwaitingSetupReply()) first else channel.key

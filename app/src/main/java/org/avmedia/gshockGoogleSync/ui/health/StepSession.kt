@@ -13,10 +13,17 @@ internal object StepSession {
 
     /** The last read of this connection that had steps; null when there is none yet. */
     val data: StepCounterData?
-        get() = CachedIO.getOrNull(KEY)
+        get() = cachedStepCounterData(KEY)
 
     /** Keeps [stepData] for the connection; a read without any step data is not kept. */
     fun store(stepData: StepCounterData) {
         if (!hasNoStepData(stepData)) CachedIO.put(KEY, stepData)
     }
 }
+
+internal fun cachedStepCounterData(key: String): StepCounterData? =
+    try {
+        CachedIO.get(key)
+    } catch (_: IllegalStateException) {
+        null
+    }

@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "kind": "watch-driver",
+  "id": "ecb",
+  "family": "standard",
+  "title": "ECB family: the ECB names of the model table (user defined find button, do not disturb, no power saving)",
+  "code_driver": "org.avmedia.gshockapi.driver.StandardDriver",
+  "about": "The frames of the standard file (standard.json) with the ECB entry of the model table: the do not disturb bit (0x13 byte 1 bit 0x40), which the old settings code has only for a model whose find button is user defined, and no power saving (hasPowerSavingMode false), no battery level, no temperature, no reminders. Every layout here is the one of the library's code for these models today (StandardProtocol, SettingsIO, TimeAdjustmentIO, AlarmsIO), nothing more. Frame positions count the command code as byte 0. Every setting is written by read, change only its own bits, write, read back; bits the old code did not know (or does not set for this model) stay as the watch has them. The model table marks these watches always connected (alwaysConnected, the run actions trigger); that stays on WatchInfo. They do not hold a long connection as the H5600 family does: keeps_connection is false.",
+  "keeps_connection": false,
+  "models": [
+    { "name": "ECB-10", "note": "WatchInfo model ECB." },
+    { "name": "ECB-20", "note": "WatchInfo model ECB." },
+    { "name": "ECB-2000", "note": "WatchInfo model ECB." },
+    { "name": "ECB-2200", "note": "WatchInfo model ECB." },
+    { "name": "ECB-2300", "note": "WatchInfo model ECB." },
+    { "name": "ECB-30", "note": "WatchInfo model ECB." },
+    { "name": "ECB-40", "note": "WatchInfo model ECB." },
+    { "name": "ECB-500", "note": "WatchInfo model ECB." },
+    { "name": "ECB-800", "note": "WatchInfo model ECB." },
+    { "name": "ECB-S10", "note": "WatchInfo model ECB." },
+    { "name": "ECB-S100", "note": "WatchInfo model ECB." }
+  ],
+  "facts": {
+    "alarm_count": 5,
+    "world_cities": 2,
+    "dst_states": 1,
+    "light_durations": { "short": "1.5s", "long": "3s" }
+  },
+  "capabilities": [
+    "time.sync", "time.home_time", "time.world_cities", "time.dst", "time.format", "time.date_format", "time.weekday_language",
+    "time.adjustment", "time.adjustment_minutes", "light.auto_light", "light.duration", "sound.button_tone", "sound.do_not_disturb",
+    "sound.hourly_signal", "alarms", "connection.button"
+  ],
+  "code_only": {
+    "time.sync": "Time, DST and world cities in a fixed order, as today's link time code writes them (time zone rules, the home city from the zone).",
+    "time.home_time": "The home city, read with today's per-link time code.",
+    "time.world_cities": "One world city per key (time.world_cities.0 and .1), read with today's per-link time code.",
+    "time.dst": "The DST state answer (time.dst.0), read with today's per-link time code.",
+    "sound.button_tone": "0x13 byte 1 bit 0x02 (set means off) and, in a frame long enough, byte 12 bit 0x04 (set means on): the old encoder writes both.",
+    "connection.button": "The 0x10 answer of this connection: the button that started it."
+  },
+  "settings": [
+    { "key": "time.format", "type": "choice", "code": "0x13", "byte": 1, "mask": "0x01", "min_length": 6, "values": {"12h": 0, "24h": 1} },
+    { "key": "light.auto_light", "type": "bool", "code": "0x13", "byte": 1, "mask": "0x04", "invert": true, "min_length": 6,
+      "note": "Set bit means off." },
+    { "key": "sound.do_not_disturb", "type": "bool", "code": "0x13", "byte": 1, "mask": "0x40", "invert": true, "min_length": 6,
+      "note": "Settings.DnD. Set bit means off. The old code reads and writes this bit only for a model whose find button is user defined (findButtonUserDefined: ECB)." },
+    { "key": "light.duration", "type": "choice", "code": "0x13", "byte": 2, "mask": "0x01", "min_length": 6, "values": {"short": 0, "long": 1},
+      "note": "Short is 1.5 s, long 3 s (the model table). The old encoder writes the whole byte (0 or 1); here only bit 0 changes." },
+    { "key": "time.date_format", "type": "choice", "code": "0x13", "byte": 4, "min_length": 6, "values": {"mm_dd": 0, "dd_mm": 1},
+      "note": "The old decoder reads any value but 1 as MM:DD; here another value is unknown and not written over." },
+    { "key": "time.weekday_language", "type": "choice", "code": "0x13", "byte": 5, "min_length": 6, "values": {"english": 0, "spanish": 1, "french": 2, "german": 3, "italian": 4, "russian": 5},
+      "note": "The old decoder reads an unknown value as English; here it is unknown and not written over." },
+    { "key": "time.adjustment", "type": "bool", "code": "0x11", "byte": 12, "mask": "0x80", "invert": true, "min_length": 14,
+      "note": "Set bit means off; bits 0 to 6 stay, as in the old encoder." },
+    { "key": "time.adjustment_minutes", "type": "uint", "code": "0x11", "byte": 13, "min_length": 14, "min": 0, "max": 59,
+      "note": "The old decoder reads a value over 59 as 30; here it is unknown." },
+    { "key": "sound.hourly_signal", "type": "bool", "code": "0x15", "byte": 1, "mask": "0x80", "min_length": 5,
+      "note": "The hourly signal is bit 0x80 of the first alarm (the model has no chime in its settings)." },
+    {
+      "key": "alarms",
+      "type": "records",
+      "record_size": 4,
+      "frames": [
+        { "code": "0x15", "offset": 1, "count": 1 },
+        { "code": "0x16", "offset": 1, "count": 4, "note": "Alarms 2 to 5." }
+      ],
+      "fields": [
+        { "name": "hourly_chime", "type": "bool", "byte": 0, "mask": "0x80" },
+        { "name": "enabled", "type": "bool", "byte": 0, "mask": "0x40" },
+        { "name": "one_time", "type": "bool", "byte": 0, "mask": "0x20" },
+        { "name": "hour", "type": "uint", "byte": 2, "max": 23 },
+        { "name": "minute", "type": "uint", "byte": 3, "max": 59 }
+      ],
+      "fixed": { "1": "0x40" },
+      "note": "As the old writer: one_time only on an alarm that is on, never on the first (the driver's code); the hourly chime bit on any slot that has it."
+    }
+  ]
+}

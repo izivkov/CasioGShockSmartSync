@@ -27,8 +27,8 @@ object StoredHealth {
         val hr = if (day.hrRest != null || day.hrMin != null || day.hrMax != null) HeartRateSummary(day.hrMax, day.hrMin, day.hrRest) else null
         val activity = if (day.walkSec != null || day.runSec != null || day.stillSec != null || day.activeMin != null) {
             ActivitySeconds(
-                runSeconds = day.runSec ?: 0, walkSeconds = day.walkSec ?: 0, cycleSeconds = 0, zeroSeconds = 0, otherSeconds = 0,
-                stillSeconds = day.stillSec ?: 0, activeSeconds = (day.activeMin ?: 0) * 60,
+                runSeconds = day.runSec ?: 0, walkSeconds = day.walkSec ?: 0, cycleSeconds = 0, sittingSeconds = 0, otherSeconds = 0,
+                unnamedSeconds = day.stillSec ?: 0, activeSeconds = (day.activeMin ?: 0) * 60,
             )
         } else null
         val at = last?.at?.takeIf { it.toLocalDate() == date } ?: date.atStartOfDay()

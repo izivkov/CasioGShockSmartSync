@@ -61,7 +61,7 @@ import timber.log.Timber
 class GShockAPI(
     private val context: Context,
     /** The links of the watches this API reaches by key ([watch]). */
-    val links: WatchLinks = WatchLinks(),
+    val links: WatchLinks = Connection.links,
 ) : IGShockAPI {
     /**
      * This function waits for the watch to connect to the phone.
@@ -85,7 +85,9 @@ class GShockAPI(
         Connection.init(context)
         val connectedStatus = WaitForConnectionIO.request(context, deviceId)
         if (connectedStatus == "OK") {
-            init()
+            // Several watches: the one asked for, on its own link; else the single-watch link, as before.
+            val own = deviceId?.takeIf { Connection.concurrent && it.isNotEmpty() }?.let { Connection.linkOf(it) }
+            if (own != null) initialized(own.api, own.api.initialize(), deviceId) else init()
         }
     }
 
@@ -93,33 +95,62 @@ class GShockAPI(
     override suspend fun init(): Boolean {
         Timber.i(" >>> init called...")
         IO.init()
-        val decision = one.initialize()
+        return initialized(one, one.initialize(), null)
+    }
+
+    /** What follows the initialization of [api]'s watch; [address]: the watch to let go after a silent link (null: the single-watch one). */
+    private fun initialized(api: WatchApi, decision: InitCheck.Decision, address: String?): Boolean {
+        val of = address ?: api.info.address.ifEmpty { null }
         if (!decision.complete && decision.error == null) {
             // A silent link: release it quietly; the watch advertises again and the next attempt starts.
-            runCatching { disconnect() }
-            ProgressEvents.onNext("ConnectionFailed")
+            runCatching { if (address != null) disconnect(address) else disconnect() }
+            ProgressEvents.onNext("ConnectionFailed", null, of)
             return false
         }
         if (decision.error != null) {
             Timber.e(decision.error)
-            ProgressEvents.onNext("Error", decision.error)
+            ProgressEvents.onNext("Error", decision.error, of)
             return false
         }
-        ProgressEvents.onNext("ButtonPressedInfoReceived")
-        ProgressEvents.onNext("WatchInitializationCompleted")
+        ProgressEvents.onNext("ButtonPressedInfoReceived", null, of)
+        ProgressEvents.onNext("WatchInitializationCompleted", null, of)
         Timber.i("Watch initialization complete event emitted")
         return true
     }
 
     /**
-     * The calls on the watch of [key]: a link of [links], or the single-watch link when [key] is the connected watch's
-     * address. Null when there is none.
+     * The calls on the watch of [key] (its address): its link in [links]. Null when it has none: the single-watch
+     * link is never reached from here.
      */
-    override fun watch(key: String): WatchApi? {
-        links.api(key)?.let { return it }
-        val single = org.avmedia.gshockapi.casio.WatchLink.api
-        return single.takeIf { key.isNotEmpty() && it.info.address.equals(key, ignoreCase = true) }
+    override fun watch(key: String): WatchApi? = links.api(key.uppercase()) ?: links.api(key)
+
+    /**
+     * [listener] for each watch's calls: the single-watch link's (one watch at a time, [concurrentWatches] off) at once,
+     * then every link of [links], open now or made later, once each. Where the app gives every watch its workout sink
+     * ([WatchApi.keepWorkouts]), its notification signals ([WatchApi.onWatchNotificationSignals]) and a collector of its
+     * driver events ([WatchApi.events], which end with the link; the single-watch link has none). Close the result to
+     * stop hearing of new links.
+     */
+    fun eachWatch(listener: (WatchApi) -> Unit): AutoCloseable {
+        listener(one)
+        return links.eachLink { listener(it.api) }
     }
+
+    /**
+     * Several watches at once: every watch connects on a link of its own, reached by its address ([watch]). Off: one
+     * connection at a time on the single-watch link, as before; the single-watch calls run there only.
+     */
+    var concurrentWatches: Boolean
+        get() = Connection.concurrent
+        set(value) { Connection.concurrent = value }
+
+    /** Which watches only visit (sync watches): they connect on a link of their own beside the others, never the first one. */
+    var visitingWatches: (String) -> Boolean
+        get() = Connection.visiting
+        set(value) { Connection.visiting = value }
+
+    /** The addresses (upper case) of every watch with a connection (connected, or waiting for its watch to come back). */
+    fun connectedWatches(): List<String> = Connection.watches().filter { Connection.isConnected(it) }
 
     /** The single-watch link's calls: what every deprecated per-watch call of this class runs on. */
     private val one: WatchApi get() = org.avmedia.gshockapi.casio.WatchLink.api
@@ -176,6 +207,7 @@ class GShockAPI(
 
     override fun isConnectedTo(address: String): Boolean {
         Connection.init(context)
+        if (Connection.concurrent) return Connection.isConnected(address)
         return Connection.isConnected() && one.info.address.equals(address, ignoreCase = true)
     }
 
@@ -186,7 +218,8 @@ class GShockAPI(
      * payload in the `ProgressEvents.Events.Disconnect` event
      */
     override fun teardownConnection(device: BluetoothDevice) {
-        Connection.teardownConnection()
+        // Several watches: only this watch's connection ends.
+        if (Connection.concurrent) Connection.teardownConnection(device.address) else Connection.teardownConnection()
     }
 
     /**
@@ -294,7 +327,7 @@ class GShockAPI(
      *
      * @return returns the Daylight Saving Time state of the watch as a String.
      */
-    @Deprecated(SINGLE_WATCH, ReplaceWith("Drivers.bindCurrent().get(Keys.dstWatchState(state.state))", "org.avmedia.gshockapi.driver.Drivers", "org.avmedia.gshockapi.driver.Keys"))
+    @Deprecated(SINGLE_WATCH, ReplaceWith("watch(address)!!.get(Keys.dstWatchState(state.state))", "org.avmedia.gshockapi.driver.Keys"))
     override suspend fun getDSTWatchState(state: IO.DstState): String = one.getDSTWatchState(state)
 
     /**
@@ -316,7 +349,7 @@ class GShockAPI(
      *
      * @return The name of the requested World City as a String.
      */
-    @Deprecated(SINGLE_WATCH, ReplaceWith("Drivers.bindCurrent().get(Keys.worldCity(cityNumber))", "org.avmedia.gshockapi.driver.Drivers", "org.avmedia.gshockapi.driver.Keys"))
+    @Deprecated(SINGLE_WATCH, ReplaceWith("watch(address)!!.get(Keys.worldCity(cityNumber))", "org.avmedia.gshockapi.driver.Keys"))
     override suspend fun getWorldCities(cityNumber: Int): String = one.getWorldCities(cityNumber)
 
     /**
@@ -324,7 +357,7 @@ class GShockAPI(
      *
      * @return The name of Home City as a String.
      */
-    @Deprecated(SINGLE_WATCH, ReplaceWith("Drivers.bindCurrent().get(Keys.HOME_TIME)", "org.avmedia.gshockapi.driver.Drivers", "org.avmedia.gshockapi.driver.Keys"))
+    @Deprecated(SINGLE_WATCH, ReplaceWith("watch(address)!!.get(Keys.HOME_TIME)", "org.avmedia.gshockapi.driver.Keys"))
     override suspend fun getHomeTime(): String = one.getHomeTime()
 
     /**
@@ -332,7 +365,7 @@ class GShockAPI(
      *
      * @return the battery level in percent as a String. E.g.: 83
      */
-    @Deprecated(SINGLE_WATCH, ReplaceWith("Drivers.bindCurrent().get(Keys.BATTERY)", "org.avmedia.gshockapi.driver.Drivers", "org.avmedia.gshockapi.driver.Keys"))
+    @Deprecated(SINGLE_WATCH, ReplaceWith("watch(address)!!.get(Keys.BATTERY)", "org.avmedia.gshockapi.driver.Keys"))
     override suspend fun getBatteryLevel(): Int = one.getBatteryLevel()
 
     /**
@@ -426,7 +459,7 @@ class GShockAPI(
      *      setTime("Europe/Sofia")
      *  ```
      */
-    @Deprecated(SINGLE_WATCH, ReplaceWith("Drivers.bindCurrent().set(Keys.TIME, TimeSync(timeZone, timeMs, offsetFormSystemTime))", "org.avmedia.gshockapi.driver.Drivers", "org.avmedia.gshockapi.driver.Keys", "org.avmedia.gshockapi.driver.TimeSync"))
+    @Deprecated(SINGLE_WATCH, ReplaceWith("watch(address)!!.set(Keys.TIME, TimeSync(timeZone, timeMs, offsetFormSystemTime))", "org.avmedia.gshockapi.driver.Keys", "org.avmedia.gshockapi.driver.TimeSync"))
     override suspend fun setTime(
         timeZone: String,
         timeMs: Long?,
@@ -439,7 +472,7 @@ class GShockAPI(
      * @return ArrayList<[org.avmedia.gshockapi.model.Alarm]>
      */
 
-    @Deprecated(SINGLE_WATCH, ReplaceWith("Drivers.bindCurrent().get(Keys.ALARMS)", "org.avmedia.gshockapi.driver.Drivers", "org.avmedia.gshockapi.driver.Keys"))
+    @Deprecated(SINGLE_WATCH, ReplaceWith("watch(address)!!.get(Keys.ALARMS)", "org.avmedia.gshockapi.driver.Keys"))
     override suspend fun getAlarms(): ArrayList<Alarm> = one.getAlarms()
 
     /**
@@ -448,7 +481,7 @@ class GShockAPI(
      * @param ArrayList<[Alarm]>
      */
 
-    @Deprecated(SINGLE_WATCH, ReplaceWith("Drivers.bindCurrent().set(Keys.ALARMS, alarms)", "org.avmedia.gshockapi.driver.Drivers", "org.avmedia.gshockapi.driver.Keys"))
+    @Deprecated(SINGLE_WATCH, ReplaceWith("watch(address)!!.set(Keys.ALARMS, alarms)", "org.avmedia.gshockapi.driver.Keys"))
     override fun setAlarms(alarms: ArrayList<Alarm>) = one.setAlarms(alarms)
 
     @Deprecated(SINGLE_WATCH)
@@ -563,9 +596,15 @@ class GShockAPI(
     @Deprecated(SINGLE_WATCH)
     override fun sendAppNotification(notification: AppNotification) = one.sendAppNotification(notification)
 
-    @Deprecated(SINGLE_WATCH, ReplaceWith("Drivers.bindCurrent().set(Keys.NOTIFICATION, notification)", "org.avmedia.gshockapi.driver.Drivers", "org.avmedia.gshockapi.driver.Keys"))
+    @Deprecated(SINGLE_WATCH, ReplaceWith("watch(address)!!.set(Keys.NOTIFICATION, notification)", "org.avmedia.gshockapi.driver.Keys"))
     override suspend fun sendAppNotificationAndWait(notification: AppNotification): org.avmedia.gshockapi.casio.NotificationSender.Outcome =
         one.sendAppNotificationAndWait(notification)
+
+    @Deprecated(SINGLE_WATCH)
+    override fun onNotificationSignals(onStart: () -> Unit, onLinkEnded: () -> Unit) = one.onNotificationSignals(onStart, onLinkEnded)
+
+    @Deprecated(SINGLE_WATCH)
+    override suspend fun deleteAppNotification(id: Int): org.avmedia.gshockapi.casio.NotificationSender.Outcome = one.deleteAppNotification(id)
 
     /**
      * Checks if the connected watch supports receiving app notifications.
@@ -603,6 +642,10 @@ class GShockAPI(
      */
     override fun disconnect() {
         Connection.disconnect()
+    }
+
+    override fun disconnect(address: String) {
+        Connection.disconnect(address)
     }
 
     /**

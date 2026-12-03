@@ -37,6 +37,7 @@ fun EventsScreen(viewModel: EventViewModel = hiltViewModel()) {
         var editingEventIndex by remember { mutableStateOf<Int?>(null) }
         val events by viewModel.events.collectAsState()
         val isModified by viewModel.isModified.collectAsState()
+        val isSending by viewModel.isSending.collectAsState()
 
         if (editingEventIndex != null) {
             ReminderEditDialog(
@@ -87,7 +88,7 @@ fun EventsScreen(viewModel: EventViewModel = hiltViewModel()) {
                         ButtonData(
                             text = stringResource(id = R.string.send_events_to_watch),
                             onClick = viewModel::sendEventsToWatch,
-                            enabled = isModified
+                            enabled = !isSending && (!isManualMode || isModified)
                         )
                     ),
                     modifier = Modifier.fillMaxWidth()

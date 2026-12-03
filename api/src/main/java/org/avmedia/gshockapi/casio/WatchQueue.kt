@@ -27,7 +27,7 @@ class Outcome(val ok: Boolean, val reason: String? = null, val answer: ByteArray
 /**
  * One queue for every read request and every write to the watch, strictly one at a time and in the order asked (the
  * watch handles one request at a time). A write is done when its write result came. A read is done when its answer came (first byte = the code, the
- * option bytes the table names equal), when an `FF` notification came (that read failed), or after [CommandTable.REQUEST_TIMEOUT_MS].
+ * option bytes the table names equal), when an `FF` notification for its code came (that read failed), or after [CommandTable.REQUEST_TIMEOUT_MS].
  * Nothing is retried. Notifications are never consumed here: the handlers of every code, unsolicited ones included, still get all
  * of them while a request waits.
  */
@@ -76,7 +76,10 @@ class WatchQueue(
         val w = synchronized(lock) { waiting } ?: return
         // Every notification that arrives while a read waits is kept in connection.log (first bytes), FF answers included.
         ConnectionKeepAlive.log("read 0x%02X waits, rx %s".format(w.frame[0].toInt() and 0xFF, bytes.take(10).joinToString(" ") { "%02X".format(it) }))
-        if (bytes[0] == 0xFF.toByte() || CommandTable.matches(w.frame, bytes) || (layouts() && CommandTable.endsUnanswered(w.frame, bytes))) w.answer.complete(bytes)
+        // An `FF` that names another code is a late refusal of an earlier read, not this one's.
+        val refused = bytes[0] == 0xFF.toByte() &&
+            org.avmedia.gshockapi.io.LinkRawSettings.refuses(bytes.map { it.toInt() and 0xFF }.toIntArray(), w.frame[0].toInt() and 0xFF)
+        if (refused || CommandTable.matches(w.frame, bytes) || (layouts() && CommandTable.endsUnanswered(w.frame, bytes))) w.answer.complete(bytes)
     }
 
     private suspend fun runOne(item: Item): Outcome =

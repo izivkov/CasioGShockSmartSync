@@ -2,6 +2,12 @@ package org.avmedia.gshockapi
 
 import androidx.annotation.Keep
 
+/**
+ * The category byte of a notification frame. The names are older than what is known of the values; what the watch's
+ * own app means by them: 0 other, 1 incoming call (deleted when the ringing stops), 2 missed call, 3 voicemail,
+ * 4 social and messages, 5 schedule and alarm, 6 email (it also sends messages as 6). So [EMAIL] is voicemail on the
+ * watch and [EMAIL_SMS] is email.
+ */
 @Keep
 enum class NotificationType(val value: Int) {
     GENERIC(0),
@@ -23,6 +29,10 @@ data class AppNotification(
     val shortText: String = "",
     /** The watch's notification id (frame bytes 0-3, low byte first); 0 = not set yet, [NotificationIds.assign] gives one. */
     val id: Int = 0,
+    /** Frame byte 5 bit 0: the watch pops the notification up and buzzes. False for one sent again after a new link: it only goes back into the list. */
+    val alert: Boolean = true,
+    /** What the sender knows it by (the phone's notification key); not sent to the watch. */
+    val key: String? = null,
 ) {
     companion object {
         private const val MAX_TEXT_BYTES = 193

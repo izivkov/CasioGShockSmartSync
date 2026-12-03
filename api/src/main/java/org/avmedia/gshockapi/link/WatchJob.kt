@@ -74,9 +74,18 @@ sealed class JobOutcome<out T> {
     val ok: Boolean get() = this is Done
 }
 
+/**
+ * What a job waited for before its first turn: [jobsFirst] jobs got the link between its asking and its start, and
+ * [quietMs] passed between the end of the last of them and its start (the settle of a job that [JobSpec.startsQuiet]).
+ */
+data class JobWait(val jobsFirst: Int, val quietMs: Long)
+
 /** What a running job can do on its link. Only a job can reach the watch. */
 interface JobScope {
     val spec: JobSpec
+
+    /** What this job waited for before it started, for a log line; null when the link does not tell. */
+    val waited: JobWait? get() = null
 
     /** One request or write through the link's frame sequencer. While the link is away it waits (holding nothing). */
     suspend fun exchange(handle: GetSetMode, data: ByteArray): Outcome

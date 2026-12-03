@@ -49,6 +49,12 @@ interface GShock {
 
     fun close()
 
+    /** The address of the watch this manager connects, null before its first connect. */
+    fun deviceAddress(): String? = null
+
+    /** Turns the standard heart rate measurement on or off on this connection; false when it could not. */
+    suspend fun streamHeartRate(on: Boolean): Boolean = false
+
     fun setDataCallback(dataCallback: IDataReceived?)
 
     /** The handler now installed (null when none). */
@@ -88,14 +94,35 @@ interface GShock {
 
     /** Turns notifications on for one characteristic; true when the descriptor write result came. Called by the link's setup job only. */
     suspend fun subscribe(characteristic: UUID): Boolean = false
+
+    /** Asks Android for the short connection interval ([fast]) or the power-saving one; false when it could not be asked. */
+    fun requestConnectionSpeed(fast: Boolean): Boolean = false
+
+    /** The connection interval Android last reported for this connection, in ms; null while it reported none. */
+    fun connectionIntervalMs(): Double? = null
+
+    /** The peripheral latency Android last reported for this connection (events the watch may skip); null while it reported none. */
+    fun connectionLatency(): Int? = null
 }
 
+/**
+ * The connection of one watch. [link]: the link its notifications, setup and drops go to (the first link,
+ * [org.avmedia.gshockapi.casio.WatchLink.single], unless the connection gives it another). [subscriptions]: which
+ * characteristics it subscribed on its current link.
+ */
 class IGShockManager(
     context: Context,
-) : GShock by GShockManagerImpl(context)
+    link: () -> org.avmedia.gshockapi.link.WatchLink = { org.avmedia.gshockapi.casio.WatchLink.single },
+    subscriptions: org.avmedia.gshockapi.casio.LinkSubscriptions = org.avmedia.gshockapi.casio.NotificationSubscriptions,
+) : GShock by GShockManagerImpl(context, link, subscriptions)
+
+/** Android reports the connection interval in units of 1.25 ms. */
+private const val INTERVAL_UNIT_MS = 1.25
 
 private class GShockManagerImpl(
     context: Context,
+    private val link: () -> org.avmedia.gshockapi.link.WatchLink,
+    private val subscriptions: org.avmedia.gshockapi.casio.LinkSubscriptions,
 ) : BleManager(context), GShock {
     private var readCharacteristicHolder: BluetoothGattCharacteristic? = null
     private var writeCharacteristicHolder: BluetoothGattCharacteristic? = null
@@ -107,12 +134,69 @@ private class GShockManagerImpl(
 
     var dataReceivedCallback: IDataReceived? = null
     private lateinit var device: BluetoothDevice
+
+    /** The address of the watch this manager connects, null before its first connect. */
+    override fun deviceAddress(): String? = if (::device.isInitialized) device.address else null
     override var connectionState = ConnectionState.DISCONNECTED
     private lateinit var onConnected: OnConnectedType
 
+    /** The GATT of this connection, for the connection priority (not a queued GATT operation); null while there is none. */
+    @Volatile private var currentGatt: BluetoothGatt? = null
+
+    /** The interval Android last reported for this connection (ms); null before its first report. */
+    @Volatile private var intervalMs: Double? = null
+
+    /** The latency and the timeout (10 ms units) of that report. */
+    @Volatile private var latencyEvents: Int? = null
+    @Volatile private var timeoutUnits: Int? = null
+
     init {
         connectionObserver = ConnectionEventHandler()
+        // This watch's heart rate stream is turned on and off by its own manager.
+        link().heartRate.control = { on -> streamHeartRate(on) }
+        // Every change of the connection parameters, whoever asked (the phone or the watch): one log line per change
+        // (the latency alone too: it sets how long the next change takes).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            setConnectionParametersListener { _, interval, latency, timeout ->
+                val ms = interval * INTERVAL_UNIT_MS
+                if (ms != intervalMs || latency != latencyEvents || timeout != timeoutUnits) {
+                    org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(
+                        "Link interval: %.0f ms (latency %d, timeout %.0f s)".format(ms, latency, timeout / 100.0),
+                    )
+                }
+                intervalMs = ms
+                latencyEvents = latency
+                timeoutUnits = timeout
+            }
+        }
     }
+
+    /**
+     * Straight to Android, not through the request queue: the queue holds every later write until Android reports new
+     * parameters, and it reports none when the watch refuses or nothing changes.
+     */
+    @SuppressLint("MissingPermission")
+    override fun requestConnectionSpeed(fast: Boolean): Boolean {
+        val gatt = currentGatt ?: return false
+        val priority = if (fast) BluetoothGatt.CONNECTION_PRIORITY_HIGH else BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER
+        return runCatching { gatt.requestConnectionPriority(priority) }.getOrDefault(false)
+    }
+
+    /** The BLE library's own log from debug up: only its connection state line is used, for the status of a disconnect. */
+    override fun getMinLogPriority(): Int = android.util.Log.DEBUG
+
+    /**
+     * The library's observer gives a reduced reason ("link loss" for every drop of an auto-connect link); its log line has
+     * the status Android reported (0x13 the watch hung up, 0x08 supervision timeout, 0x16 the phone did it).
+     */
+    override fun log(priority: Int, message: String) {
+        val status = DisconnectReason.statusOfDisconnect(message) ?: return
+        org.avmedia.gshockapi.casio.ConnectionKeepAlive.log(link().disconnects.onDisconnect(status, System.currentTimeMillis(), intervalMs, latencyEvents, timeoutUnits))
+    }
+
+    override fun connectionIntervalMs(): Double? = intervalMs
+
+    override fun connectionLatency(): Int? = latencyEvents
 
     override fun initialize() {
         super.initialize()
@@ -143,8 +227,18 @@ private class GShockManagerImpl(
             Timber.i("UUID: $key, Properties: ${propsToString(info.properties)}")
         }
 
+        // Once per connection: every service and characteristic with its properties (answers whether the watch has a
+        // standard heart rate service or another notifying characteristic).
+        runCatching {
+            val table = gatt.services.map { s ->
+                StandardHeartRate.Service(s.uuid, s.characteristics.map { c -> c.uuid to propsToString(c.properties).split(" | ").filter { it.isNotEmpty() } })
+            }
+            link().heartRate.onDiscovery(table)
+            org.avmedia.gshockapi.log.LibraryLog.log(org.avmedia.gshockapi.log.LibraryLog.Source.Watch, "GATT: " + StandardHeartRate.tableLine(table))
+        }
+
         // A new link: notifications must be enabled again (the descriptors are per connection).
-        org.avmedia.gshockapi.casio.NotificationSubscriptions.beginDiscovery(org.avmedia.gshockapi.casio.WatchLink.link.connection.keepAlive.clock())
+        subscriptions.beginDiscovery(link().connection.keepAlive.clock())
 
         // Every characteristic that notifies gets its callback now (no GATT operation). The descriptor writes are made by
         // the link's setup job, one after the other: made here they overlapped each other and the first request
@@ -157,14 +251,27 @@ private class GShockManagerImpl(
                 if (hasNotify || hasIndicate) {
                     notifiableChars[char.uuid] = char
                     setNotificationCallback(char).with { _, data ->
+                        // The standard heart rate measurement is not the watch protocol: it goes to its own sink only.
+                        if (char.uuid == StandardHeartRate.MEASUREMENT) {
+                            data.value?.let { link().heartRate.onMeasurement(it, System.currentTimeMillis()) }
+                            return@with
+                        }
                         val hexData =
                             data.value?.joinToString(separator = " ", prefix = "0x") {
                                 String.format("%02X", it)
                             }
                         Timber.d("Notification from ${char.uuid}: $hexData")
-                        org.avmedia.gshockapi.casio.NotificationSubscriptions.logNotification(char.uuid, hexData, org.avmedia.gshockapi.casio.WatchLink.link.connection.keepAlive.clock())
-                        org.avmedia.gshockapi.casio.WatchLink.onNotification(char.uuid, hexData)
-                        org.avmedia.gshockapi.casio.WatchLink.withSource(char.uuid) { dataReceivedCallback?.dataReceived(hexData) }
+                        val l = link()
+                        subscriptions.logNotification(char.uuid, hexData, l.connection.keepAlive.clock())
+                        l.onNotification(char.uuid, org.avmedia.gshockapi.casio.WatchLink.parseHex(hexData))
+                        if (l.tracked) {
+                            // A watch of the registry: straight to its own link's dispatcher, never through the single-watch one.
+                            hexData?.let { l.dispatcher.onReceived(it, source = char.uuid) }
+                        } else {
+                            org.avmedia.gshockapi.casio.WatchLink.deliveringFor(l) {
+                                org.avmedia.gshockapi.casio.WatchLink.withSource(char.uuid) { dataReceivedCallback?.dataReceived(hexData) }
+                            }
+                        }
                     }
                 }
             }
@@ -173,11 +280,30 @@ private class GShockManagerImpl(
 
     private val notifiableChars = java.util.concurrent.ConcurrentHashMap<UUID, BluetoothGattCharacteristic>()
 
-    override fun notifiable(): List<UUID> = notifiableChars.keys.toList()
+    // The standard heart rate measurement only while a stream is wanted (it costs battery on both sides).
+    override fun notifiable(): List<UUID> = link().heartRate.subscribable(notifiableChars.keys.toList())
+
+    /** Turns the standard heart rate measurement on or off on this connection; false when the watch has none or it failed. */
+    override suspend fun streamHeartRate(on: Boolean): Boolean {
+        val char = notifiableChars[StandardHeartRate.MEASUREMENT] ?: return false
+        val done = CompletableDeferred<Boolean>()
+        val request = if (on) enableNotifications(char) else disableNotifications(char)
+        request
+            .fail { _, status ->
+                Timber.d("Heart rate stream ${if (on) "on" else "off"} failed: $status")
+                done.complete(false)
+            }
+            .done { done.complete(true) }
+            .invalid { done.complete(false) }
+            .enqueue()
+        val ok = withTimeoutOrNull(CommandTable.REQUEST_TIMEOUT_MS) { done.await() } ?: false
+        if (ok && on) subscriptions.claim(char.uuid)
+        return ok
+    }
 
     override suspend fun subscribe(characteristic: UUID): Boolean {
         val char = notifiableChars[characteristic] ?: return false
-        if (!org.avmedia.gshockapi.casio.NotificationSubscriptions.claim(characteristic)) return true
+        if (!subscriptions.claim(characteristic)) return true
         val done = CompletableDeferred<Boolean>()
         enableNotifications(char)
             .fail { _, status ->
@@ -201,7 +327,8 @@ private class GShockManagerImpl(
         onConnected: OnConnectedType,
     ) {
         this.onConnected = onConnected
-        org.avmedia.gshockapi.casio.WatchLink.link.connection.setup.reset()
+        this.device = device
+        link().connection.setup.reset()
 
         connect(device)
             .retry(3, 100)
@@ -226,6 +353,8 @@ private class GShockManagerImpl(
 
         close()
 
+        currentGatt = null
+        intervalMs = null
         readCharacteristicHolder = null
         writeCharacteristicHolder = null
         writeCharacteristicHolderNotifications = null
@@ -235,7 +364,7 @@ private class GShockManagerImpl(
         writeCharacteristicHolderConvoy = null
         characteristicUUIDs.clear()
         notifiableChars.clear()
-        org.avmedia.gshockapi.casio.NotificationSubscriptions.clear()
+        subscriptions.clear()
 
         if (isReady) {
             disconnect().enqueue()
@@ -263,9 +392,9 @@ private class GShockManagerImpl(
         @SuppressLint("MissingPermission")
         override fun onDeviceConnected(device: BluetoothDevice) {
             Timber.i("$device onDeviceConnected — waiting for service discovery")
-            ProgressEvents.onNext("ConnectionStarted")
+            ProgressEvents.onNext("ConnectionStarted", null, device.address)
             connectionState = ConnectionState.CONNECTING
-            org.avmedia.gshockapi.casio.WatchLink.link.connection.setup.reset()
+            link().connection.setup.reset()
         }
 
         override fun onDeviceFailedToConnect(
@@ -273,7 +402,7 @@ private class GShockManagerImpl(
             reason: Int,
         ) {
             Timber.w("$device onDeviceFailedToConnect, reason=$reason")
-            ProgressEvents.onNext("ConnectionFailed")
+            ProgressEvents.onNext("ConnectionFailed", null, device.address)
             connectionState = ConnectionState.DISCONNECTED
         }
 
@@ -288,19 +417,19 @@ private class GShockManagerImpl(
             }
 
             if (device.name == null) {
-                ProgressEvents.onNext("ApiError", "Cannot obtain device name")
+                ProgressEvents.onNext("ApiError", "Cannot obtain device name", device.address)
                 return
             }
 
             val name = device.name ?: "CASIO"
             onConnected(name, device.address)
             // The setup job (subscriptions) runs before any request that was asked meanwhile.
-            org.avmedia.gshockapi.casio.WatchLink.link.onGattReady()
+            link().onGattReady()
 
             connectionState = ConnectionState.CONNECTED
-            ProgressEvents.onNext("DeviceName", name)
-            ProgressEvents.onNext("DeviceAddress", device.address)
-            ProgressEvents.onNext("ConnectionSetupComplete", device)
+            ProgressEvents.onNext("DeviceName", name, device.address)
+            ProgressEvents.onNext("DeviceAddress", device.address, device.address)
+            ProgressEvents.onNext("ConnectionSetupComplete", device, device.address)
 
             Timber.i("onDeviceReady: complete")
         }
@@ -314,10 +443,10 @@ private class GShockManagerImpl(
             device: BluetoothDevice,
             reason: Int,
         ) {
-            ProgressEvents.onNext("Disconnect", device)
+            ProgressEvents.onNext("Disconnect", device, device.address)
             // Jobs asked from now on wait for the link and its setup (up to their deadline); the connection setup starts over.
             // A LifeLog read in progress ends with it (it must not run its setup on the next one).
-            org.avmedia.gshockapi.casio.WatchLink.link.onGattLost()
+            link().onGattLost()
 
             Timber.d("Device disconnected with reason: $reason")
             when (reason) {
@@ -334,6 +463,10 @@ private class GShockManagerImpl(
                 }
             }
             connectionState = ConnectionState.DISCONNECTED
+            currentGatt = null
+        intervalMs = null
+            latencyEvents = null
+            timeoutUnits = null
 
             readCharacteristicHolder = null
             writeCharacteristicHolder = null
@@ -351,6 +484,7 @@ private class GShockManagerImpl(
     @SuppressLint("NewApi", "MissingPermission")
     override fun isRequiredServiceSupported(gatt: BluetoothGatt): Boolean {
         Timber.i("isRequiredServiceSupported called, services found: ${gatt.services.size}")
+        currentGatt = gatt
         initCharacteristicsMap(gatt)
 
         gatt.getService(CasioConstants.WATCH_FEATURES_SERVICE_UUID)?.apply {
@@ -504,7 +638,7 @@ private class GShockManagerImpl(
         if (characteristicUUIDs.isEmpty() &&
             !ReconnectWait.awaitLink({ characteristicUUIDs.isNotEmpty() && writeCharacteristicHolder != null })
         ) {
-            ProgressEvents.onNext("ApiError", ReconnectWait.NOT_CONNECTED_MESSAGE)
+            ProgressEvents.onNext("ApiError", ReconnectWait.NOT_CONNECTED_MESSAGE, deviceAddress())
             return false
         }
 
@@ -555,7 +689,7 @@ private class GShockManagerImpl(
                 ?: false.also { Timber.w("No write result within ${CommandTable.REQUEST_TIMEOUT_MS} ms: request=0x$requestHex") }
         } catch (e: Exception) {
             Timber.e(e, "Error writing to characteristic ${characteristic?.uuid}")
-            ProgressEvents.onNext("ApiError", "Failed to write data: ${e.message}")
+            ProgressEvents.onNext("ApiError", "Failed to write data: ${e.message}", deviceAddress())
             disconnect()
             false
         }

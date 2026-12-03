@@ -16,7 +16,7 @@ open class DataDriver(val file: DataFile) : WatchDriver {
     override fun matches(advertisedName: String): Boolean = file.model(advertisedName) != null
 
     override fun capabilities(conn: WatchConnection): Set<String> =
-        file.model(conn.name)?.let { file.capabilities + it.capabilitiesAdd }.orEmpty()
+        file.model(conn.name)?.capabilities(file.capabilities).orEmpty()
 
     protected fun unsupported(key: Key<*>, conn: WatchConnection): DriverResult.Unsupported? = when {
         file.model(conn.name) == null -> DriverResult.Unsupported(key.id, "${conn.name} is not a ${file.id} watch")
@@ -68,7 +68,11 @@ open class DataDriver(val file: DataFile) : WatchDriver {
         for (rf in spec.frames) {
             val mine = rest.take(rf.count).also { rest = rest.drop(rf.count) }
             if (mine.isEmpty()) break
-            val r = conn.modify(rf.code, DataSettingCodec.touchedRecords(spec, rf.code)) { DataSettingCodec.encodeRecords(spec, it, mine) }
+            // The watch answers its own value in a fixed byte (00 where 0x40 is sent): the read-back ignores those bytes.
+            // A frame whose records already hold the wanted fields is not written.
+            val r = conn.modify(rf.code, DataSettingCodec.touchedRecords(spec, rf.code), matches = DataSettingCodec.recordsMatch(spec, rf.code)) { f ->
+                if (DataSettingCodec.sameRecords(spec, f, mine)) f else DataSettingCodec.encodeRecords(spec, f, mine)
+            }
             val d = r.toDriverResult(key.id)
             if (d !is DriverResult.Ok) return d
         }

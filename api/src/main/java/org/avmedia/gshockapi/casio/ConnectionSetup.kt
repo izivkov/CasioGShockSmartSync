@@ -27,12 +27,6 @@ class ConnectionSetup internal constructor(private val keepAlive: ConnectionKeep
         @Deprecated("Single-watch: ask the link's own setup (link.connection.setup)")
         val watchSetupDone: Boolean get() = WatchLink.connection.setup.watchSetupDone
 
-        /** The single-watch link's [lastKind], for tests and compatibility. */
-        @Deprecated("Single-watch: ask the link's own setup (link.connection.setup)")
-        var lastKind: Int?
-            get() = WatchLink.connection.setup.lastKind
-            set(value) { WatchLink.connection.setup.lastKind = value }
-
         /**
          * The value written back after reading [code]: `0x11` with bit 2 of value index 4 cleared, `0x3A` with value index 7 and 8 set
          * to `DC 05`, every other value as read. Used by the connection setup and by the LifeLog setup, so both write the same bytes.
@@ -199,10 +193,9 @@ class ConnectionSetup internal constructor(private val keepAlive: ConnectionKeep
         val kind = b.getOrNull(8) ?: return
         reconnectKind = kind in ALWAYS_CONNECT_KINDS
         selfConnect = kind in SELF_CONNECT_KINDS
-        ConnectionKeepAlive.log("Connection kind $kind: setup starts")
+        // A self-connecting kind writes no 0x11 (it holds the link-end flag), no 0x3A, no 0x3B.
+        ConnectionKeepAlive.log("Connection kind $kind: setup starts" + if (selfConnect) ", 0x11, 0x3A and 0x3B are not written" else "")
         if (selfConnect) {
-            // No 0x11 (it holds the link-end flag), no 0x3A, no 0x3B.
-            ConnectionKeepAlive.log("kind $kind: 0x11, 0x3A and 0x3B are not written")
             nextName()
             return
         }
@@ -285,8 +278,9 @@ class ConnectionSetup internal constructor(private val keepAlive: ConnectionKeep
     }
 
     private fun timeChangeAllowed(): Boolean {
-        val v = condition.getOrNull(8) ?: return true.also { ConnectionKeepAlive.log("0x28 unknown: time change taken as allowed") }
-        return v and 0x04 == 0
+        // b8 bit 0x04: the watch asks not to be changed now ([org.avmedia.gshockapi.io.WatchCondition.NO_CHANGE]).
+        val v = condition.getOrNull(org.avmedia.gshockapi.io.WatchCondition.CHANGE_POSITION) ?: return true.also { ConnectionKeepAlive.log("0x28 unknown: time change taken as allowed") }
+        return v and org.avmedia.gshockapi.io.WatchCondition.NO_CHANGE == 0
     }
 
     private fun timeUpdate() {

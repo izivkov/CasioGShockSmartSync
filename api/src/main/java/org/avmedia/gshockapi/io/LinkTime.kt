@@ -138,6 +138,9 @@ class LinkTime internal constructor(private val link: WatchLink) {
                 kotlinx.coroutines.coroutineScope {
                     // The app's clock gets ready (a network time that went stale) while the watch answers the reads.
                     val clockReady = if (timeMs == null) launch { prepareClock() } else null
+                    // Off for now: the GMW-B5000 family's clock edit session around the DST and city writes (not yet confirmed on a watch).
+                    val session = gmw() && GmwB5000.clockEditSession
+                    if (session) writeFrame(GmwFrames.SESSION_BEGIN)
                     writeDST()
                     writeDSTForWorldCities()
                     val info = link.watchInfo.info
@@ -146,6 +149,7 @@ class LinkTime internal constructor(private val link: WatchLink) {
                     } else if (info.hasHomeTime) {
                         writeHomeTimes()
                     }
+                    if (session) writeFrame(GmwFrames.SESSION_END)
                     clockReady?.join()
                     val written = if (timeMs != null) writeTime(timeMs) else writeTimeOnSecond { WatchClock.now() + (offset ?: 0L) }
                     written.await()
@@ -218,12 +222,22 @@ class LinkTime internal constructor(private val link: WatchLink) {
         link.command(GetSetMode.SET, data.firstOrNull()?.toInt() ?: 0, onAck = lead::add) { data }
     }
 
+    /** A frame of this sync as it is (the clock edit session). */
+    private fun writeFrame(frame: ByteArray) {
+        link.command(GetSetMode.SET, frame[0].toInt() and 0xFF, onAck = lead::add) { frame.copyOf() }
+    }
+
+    /** This link's watch is of the GMW-B5000 family ([GmwB5000]). */
+    private fun gmw(): Boolean = GmwB5000.matches(link.watchInfo.name)
+
     suspend fun writeDST() {
         val z = zone.casioZone
         val states = listOf(IO.DstState.ZERO, IO.DstState.TWO, IO.DstState.FOUR)
         for (i in 0 until minOf(link.watchInfo.info.dstCount, states.size)) {
             val value = syncRead(dstWatchState, "1d0${states[i].state}")
-            write(if (i == 0) DstWatchStateIOFunctional.setDST(value, TimeIOFunctional.calculateDSTValue(z)) else value)
+            val dst = TimeIOFunctional.calculateDSTValue(z)
+            // A GMW-B5000 family watch keeps the bits of its DST byte the sync does not set (read, change bits 0 and 1, write).
+            write(if (i != 0) value else if (gmw()) GmwFrames.setDstKeepingBits(value, dst) else DstWatchStateIOFunctional.setDST(value, dst))
         }
     }
 

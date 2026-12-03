@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import org.avmedia.gshockapi.ble.GetSetMode
 import org.avmedia.gshockapi.link.WatchLink
+import org.avmedia.gshockapi.utils.Utils
 import timber.log.Timber
 
 /**
@@ -21,7 +22,19 @@ class LinkTimer internal constructor(private val link: WatchLink) {
         link.cache.set("18") { sendToWatchSet("{action: \"SET_TIMER\", value: $seconds}") }
     }
 
+    /** The length of this watch's last `18` answer (null before one came). */
+    @Volatile var replyLength: Int? = null
+        private set
+
+    /** The timer's state in this watch's last `18` answer (byte 7; null when the answer has none). */
+    @Volatile var status: TimerStatus? = null
+        private set
+
     fun onReceived(data: String) {
+        runCatching { Utils.toIntArray(data) }.getOrNull()?.let { ints ->
+            replyLength = ints.size
+            status = GmwFrames.timerStatus(Utils.byteArrayOfIntArray(ints.toIntArray()))
+        }
         TimerIOFunctional.decode(data).map { it.totalSeconds }.fold(
             onSuccess = { timer.complete(it) },
             onFailure = {
@@ -38,9 +51,26 @@ class LinkTimer internal constructor(private val link: WatchLink) {
 
     /** The timer write ("SET_TIMER"), in the size this link's protocol writes. */
     fun sendToWatchSet(message: String) {
-        TimerIOFunctional.buildSetCommand(message, link.watchInfo.info.protocol.getTimerSize()).fold(
+        TimerIOFunctional.buildSetCommand(message, writeSize()).fold(
             onSuccess = { link.command(GetSetMode.SET, it) },
             onFailure = { Timber.e("Failed to set timer: ${it.message}") },
         )
+    }
+
+    /**
+     * The length of the timer write: this link's protocol's, except on a GMW-B5000 family watch, which gets the length of
+     * its own last `18` answer (8 bytes on these models), once one came.
+     */
+    fun writeSize(): Int {
+        val protocolSize = link.watchInfo.info.protocol.getTimerSize()
+        if (!GmwB5000.matches(link.watchInfo.name)) return protocolSize
+        return replyLength?.takeIf { it >= MIN_WRITE } ?: protocolSize.also {
+            org.avmedia.gshockapi.casio.ConnectionKeepAlive.log("timer write of ${link.watchInfo.name}: $it bytes (no 18 answer of this watch yet)")
+        }
+    }
+
+    private companion object {
+        /** The code and hours, minutes, seconds. */
+        const val MIN_WRITE = 4
     }
 }

@@ -340,6 +340,11 @@ interface IGShockAPI {
     fun disconnect()
 
     /**
+     * Disconnects the watch with Bluetooth [address] only: another connected watch stays connected.
+     */
+    fun disconnect(address: String) = disconnect()
+
+    /**
      * Closes the API and releases all underlying Bluetooth resources.
      */
     fun close()
@@ -366,6 +371,18 @@ interface IGShockAPI {
      */
     @Deprecated(SINGLE_WATCH)
     suspend fun sendAppNotificationAndWait(notification: AppNotification): org.avmedia.gshockapi.casio.NotificationSender.Outcome
+
+    /** Takes the notification sent with [id] off the watch's list (the delete frame); only SENT means it reached the watch. */
+    @Deprecated(SINGLE_WATCH)
+    suspend fun deleteAppNotification(id: Int): org.avmedia.gshockapi.casio.NotificationSender.Outcome
+
+    /**
+     * [onStart] runs at each start command of the watch (it wants the notifications: its list is empty after a new
+     * link), [onLinkEnded] when the link ended.
+     */
+    @Deprecated(SINGLE_WATCH)
+    fun onNotificationSignals(onStart: () -> Unit, onLinkEnded: () -> Unit)
+
 
     /**
      * Checks if the connected watch supports receiving app notifications. While the link's characteristics are not

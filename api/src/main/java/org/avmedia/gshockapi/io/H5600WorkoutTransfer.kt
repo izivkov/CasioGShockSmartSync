@@ -46,6 +46,8 @@ class WorkoutTransfer(
     private val sessionTimeoutMs: Long = org.avmedia.gshockapi.casio.LongProcess.WORKOUT.totalMs!!,
     private val readTimeoutMs: Long = 10_000L,
     private val log: (String) -> Unit = {},
+    /** The key of the watch's link, for the copies of its reads ([WatchDataTap.Read.watch]). */
+    private val watch: String = "",
 ) {
     private class Fail(val text: String, val refused: Boolean = false, val failReason: Int? = null) : Exception(text)
 
@@ -54,6 +56,9 @@ class WorkoutTransfer(
 
     /** Step 3 began: the fast interval may be set, so an abort puts the slow one back first. */
     private var paramsSent = false
+
+    /** The start ended in a refusal or a timeout after the watch was ready: the abort runs the close sequence too. */
+    private var closeSequence = false
 
     suspend fun run(): WorkoutRunResult {
         var done = 0
@@ -97,24 +102,54 @@ class WorkoutTransfer(
     /**
      * Steps 1 to 3. The watch echoes the session request and answers the start state, in either
      * order; it answers `04` only after its echo, so step 3 starts when both came. A fail reason (kind `03`) ends at once.
+     * The echo has its own limit once the watch is ready ([ECHO_AFTER_READY_MS]): 0.1.210 waited until the link dropped
+     * after `00 FE FF FF FF FF FF` came in place of the echo.
      */
     private suspend fun start() {
         val st = StartState(request(CAT_SESSION, 0L, 0))
         sessionOpen = true
         drsp("step 1", st.open)
-        val ok = withTimeoutOrNull(sessionTimeoutMs + BUSY_TRIES * BUSY_RETRY_MS) {
-            awaitReady(st)
-            while (!st.echoed) sawEcho(take(), st)
-            true
+        withTimeoutOrNull(sessionTimeoutMs + BUSY_TRIES * BUSY_RETRY_MS) { awaitReady(st); true }
+            ?: throw Fail("the watch did not answer the start")
+        if (withTimeoutOrNull(ECHO_AFTER_READY_MS) { awaitEcho(st); true } == null) {
+            closeSequence = true
+            throw Fail("the watch did not open the session (no 00 1C echo in ${ECHO_AFTER_READY_MS / 1000} s after it was ready)")
         }
-        if (ok == null) throw Fail(if (st.echoed) "the watch did not answer the start" else "the watch did not open the session (no 00 1C echo in ${sessionTimeoutMs / 1000} s)")
         paramsSent = true
         sendParameters()
     }
 
-    /** The session request and whether its echo came. */
+    /**
+     * The session echo after the watch said ready. A request sent while the watch was preparing (`00 01 07`) or refused
+     * once (`00 FE`) may be lost: [PREP_RESEND_MS] after ready it goes once more. A refusal after that ends the start.
+     */
+    private suspend fun awaitEcho(st: StartState) {
+        if (!st.echoed && (st.preparing || st.refusedOnce)) {
+            withTimeoutOrNull(PREP_RESEND_MS) { while (!st.echoed) sawEcho(take(), st) }
+            if (!st.echoed) resend(st)
+        }
+        while (!st.echoed) {
+            sawEcho(take(), st)
+            if (!st.echoed && st.refusedOnce && !st.resent) {
+                delay(PREP_RESEND_MS)
+                dropQueued(st)
+                if (!st.echoed) resend(st)
+            }
+        }
+    }
+
+    private fun resend(st: StartState) {
+        st.resent = true
+        log("Workout read: no session echo ${if (st.refusedOnce) "(refused once) " else "(the watch was preparing) "}${PREP_RESEND_MS / 1000} s after ready, session 1C requested again")
+        drsp("step 1", st.open)
+    }
+
+    /** The session request and whether its echo came; the watch prepared, refused once, the request went again. */
     private class StartState(val open: ByteArray) {
         var echoed = false
+        var preparing = false
+        var refusedOnce = false
+        var resent = false
     }
 
     /** Step 2 until the watch answers state 0; a busy watch is asked again, a low battery or cold ends it. */
@@ -128,6 +163,7 @@ class WorkoutTransfer(
             val state = reply.getOrElse(1) { 0 }.toInt() and 0xFF
             val reason = reply.getOrElse(2) { 0 }.toInt() and 0xFF
             if (state == 0) return
+            if (reason == REASON_PREPARING) st.preparing = true
             tries = busyOrRefused(reason, tries)
         }
     }
@@ -171,6 +207,15 @@ class WorkoutTransfer(
         if (m.data.contentEquals(st.open)) {
             st.echoed = true
             log("Workout read: step 1 rx ${hex(m.data)} (session echo)")
+            return true
+        }
+        if (isSessionRefusal(m.data)) {
+            log("Workout read: step 1 rx ${hex(m.data)} (session refused)")
+            if (st.resent) {
+                closeSequence = true
+                throw Fail("the watch refused the session (00 FE)", refused = true)
+            }
+            st.refusedOnce = true
             return true
         }
         failReason(m.data)
@@ -225,7 +270,7 @@ class WorkoutTransfer(
         // The one-minute walking laps (header offset 55) are read to keep the chain complete; they are not decoded yet.
         val minute = chain(h, CAT_LAPS, h.minuteLapAddress, h.minuteLapBytes) ?: throw Fail("workout in slot $slot: minute lap blocks could not be read")
         log("Workout read: slot $slot 20 ${laps.size} lap blocks, ${minute.size} minute lap blocks")
-        return WorkoutSessionBuilder.build(slot, h, data, laps).also { WatchDataTap.workout(h, data, laps, it) }
+        return WorkoutSessionBuilder.build(slot, h, data, laps).also { WatchDataTap.workout(h, data, laps, it, watch) }
     }
 
     /**
@@ -385,9 +430,9 @@ class WorkoutTransfer(
             got
         }.also { log("Workout read: $step rx " + (it?.let { b -> "bulk ${hex(b)}" } ?: "nothing in ${replyTimeoutMs / 1000} s")) }
 
-    /** Step 8. Before step 3 nothing was set, so an abort then only sends `03 1C`. */
+    /** Step 8. Before step 3 nothing was set, so an abort then only sends `03 1C` (with the close sequence after a refusal). */
     private suspend fun finish(abort: Boolean) {
-        if (paramsSent) {
+        if (paramsSent || closeSequence) {
             bulk(STEP_8, ByteArray(10).also { it[0] = 4 })
             awaitBulk(STEP_8, KIND_PARAMS)
             bulk(STEP_8, byteArrayOf(4, 1, 0x30, 1, 0x40, 1, 4, 0, 0xDC.toByte(), 5))
@@ -443,6 +488,15 @@ class WorkoutTransfer(
         private const val DROP_SECTOR = 0x06
         private const val ALL_SENT = 0x09
         private const val ABORTED = 0x03
+        /** Busy reason 7: the watch is preparing (right after a LifeLog read). */
+        private const val REASON_PREPARING = 7
+        /** After ready, the session echo comes within this or the start ends (abort and close sequence). */
+        const val ECHO_AFTER_READY_MS = 12_000L
+        /** After ready, a session request sent while the watch prepared (or refused once) goes again after this. */
+        const val PREP_RESEND_MS = 2_000L
+
+        /** `00 FE ...` in place of the session echo: the watch does not open the session. Pure. */
+        fun isSessionRefusal(data: ByteArray): Boolean = data.size >= 2 && data[0].toInt() == 0 && (data[1].toInt() and 0xFF) == 0xFE
         private const val STEP_3 = "step 3"
         private const val STEP_8 = "step 8"
         /** Busy (state not 0, reason other than 1 or 2): tried again every [BUSY_RETRY_MS] for about 30 s. */
