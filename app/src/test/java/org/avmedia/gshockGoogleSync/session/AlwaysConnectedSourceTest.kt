@@ -4,22 +4,18 @@ import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The library's WatchInfo.isAlwaysConnected(name) says false for "GBX-H5600" (it resolves it to the
- * button-connect GBD), so a screen that asks the library hides the "Allow connection" switch and the
- * app waits forever on the first page. App code must ask [WatchModelOverride].
- */
+/** The library is the single source of truth for H5600-family and always-connected model classification. */
 class AlwaysConnectedSourceTest {
     @Test
-    fun appCodeAsksTheOverrideNotTheLibrary() {
+    fun appCodeDoesNotUseAnAppSideModelOverride() {
         val root = File("src/main/java")
         val files = root.walkTopDown().filter { it.extension == "kt" }.toList()
         assertTrue("sources not found from ${File(".").absolutePath}", files.isNotEmpty())
-        val offenders = files.flatMap { f ->
+        val duplicateClassifiers = files.flatMap { f ->
             f.readLines().mapIndexedNotNull { i, line ->
-                if ("WatchInfo.isAlwaysConnected(" in line) "${f.path}:${i + 1}" else null
+                if ("WatchModelOverride" in line) "${f.path}:${i + 1}" else null
             }
         }
-        assertTrue("use WatchModelOverride.isAlwaysConnected: $offenders", offenders.isEmpty())
+        assertTrue("use WatchInfo model classification: $duplicateClassifiers", duplicateClassifiers.isEmpty())
     }
 }

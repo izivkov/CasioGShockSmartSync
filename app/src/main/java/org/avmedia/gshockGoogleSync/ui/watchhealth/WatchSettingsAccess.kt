@@ -2,7 +2,6 @@ package org.avmedia.gshockGoogleSync.ui.watchhealth
 
 import javax.inject.Inject
 import javax.inject.Singleton
-import org.avmedia.gshockGoogleSync.session.WatchModelOverride
 import org.avmedia.gshockGoogleSync.ui.health.H5600Session
 import org.avmedia.gshockGoogleSync.watchvalues.RawSettings
 import org.avmedia.gshockGoogleSync.watchvalues.WatchDecoders
@@ -16,7 +15,7 @@ import org.avmedia.gshockapi.io.SettingWriteResult
 import org.avmedia.gshockapi.io.TideSettingCodec
 
 /** True when the connected watch is of the DW-H5600 family (the one whose settings these screens know). */
-fun isH5600Watch(): Boolean = WatchModelOverride.isH5600Family(WatchInfo.name)
+fun isH5600Watch(): Boolean = WatchInfo.isH5600Family(WatchInfo.name)
 
 /** What a screen says when the watch's answer is not in the layout the app knows (the bytes are in the App log). */
 const val NOT_UNDERSTOOD = "The watch's answer is not in the layout the app knows. The App log has the details."

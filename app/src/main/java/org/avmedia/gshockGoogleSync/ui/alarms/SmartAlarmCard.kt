@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import org.avmedia.gshockGoogleSync.session.WatchModelOverride
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import org.avmedia.gshockGoogleSync.ui.watchhealth.ChoiceDialog
 import org.avmedia.gshockGoogleSync.ui.watchhealth.TimeDialog
@@ -32,7 +31,7 @@ import org.avmedia.gshockGoogleSync.ui.watchhealth.hhmm
 import org.avmedia.gshockapi.io.SmartAlarmCodec
 
 /** The Alarms tab shows the smart alarm card only for the H5600 family (the watches with the 0x50 smart alarm). */
-fun smartAlarmShownFor(watchName: String): Boolean = WatchModelOverride.isH5600Family(watchName)
+fun smartAlarmShownFor(watchName: String): Boolean = org.avmedia.gshockapi.WatchInfo.isH5600Family(watchName)
 
 data class SmartAlarmUi(val working: Boolean = false, val alarm: SmartAlarmCodec.Setting? = null, val message: String? = null)
 

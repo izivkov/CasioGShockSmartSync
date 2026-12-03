@@ -6,7 +6,6 @@ import android.os.BatteryManager
 import java.time.ZoneId
 import java.util.Date
 import java.util.TimeZone
-import org.avmedia.gshockGoogleSync.session.WatchModelOverride
 import org.avmedia.gshockGoogleSync.BuildConfig
 import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockapi.IGShockAPI
@@ -50,7 +49,7 @@ object WatchVariables {
         api = api,
         features = features,
         raw = raw,
-        isH5600 = { WatchModelOverride.isH5600Family(WatchInfo.name) },
+        isH5600 = { WatchInfo.isH5600Family(WatchInfo.name) },
         phoneBattery = {
             val manager = appContext.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
             manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { p -> p in 0..100 }

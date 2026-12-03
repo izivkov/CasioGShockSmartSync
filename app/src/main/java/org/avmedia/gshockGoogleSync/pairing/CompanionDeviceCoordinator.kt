@@ -48,7 +48,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                         val normalizedAddress = address.uppercase()
                         Timber.i("Device appeared: $normalizedAddress")
                         val name = LocalDataStorage.getDeviceName(context, normalizedAddress).orEmpty()
-                        val isAlwaysConnected = org.avmedia.gshockGoogleSync.session.WatchModelOverride.isAlwaysConnected(name)
+                        val isAlwaysConnected = org.avmedia.gshockapi.WatchInfo.isAlwaysConnected(name)
                         if (!org.avmedia.gshockGoogleSync.session.WatchList.admits(normalizedAddress)) {
                             // The watch list is open for a pairing or another watch: this one waits.
                             Timber.i("Watch list open: $normalizedAddress does not connect now")

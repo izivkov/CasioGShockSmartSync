@@ -70,7 +70,6 @@ import kotlinx.coroutines.launch
 import org.avmedia.gshockGoogleSync.session.WatchList
 import org.avmedia.gshockGoogleSync.session.WatchSwitch
 import androidx.compose.runtime.setValue
-import org.avmedia.gshockGoogleSync.session.WatchModelOverride
 import org.avmedia.gshockGoogleSync.BuildConfig
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.pairing.CompanionDeviceHelper
@@ -245,7 +244,7 @@ fun PreConnectionScreen(
                         WatchScreen(
                             modifier = Modifier.fillMaxSize(),
                             imageResId = watchImageResId(watchName),
-                            isAlwaysConnected = WatchModelOverride.isAlwaysConnected(watchName),
+                            isAlwaysConnected = org.avmedia.gshockapi.WatchInfo.isAlwaysConnected(watchName),
                             instructionResId = connectInstructionResId(watchName)
                         )
 

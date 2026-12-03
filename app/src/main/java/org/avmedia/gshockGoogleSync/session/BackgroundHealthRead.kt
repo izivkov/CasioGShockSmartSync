@@ -50,7 +50,7 @@ class BackgroundHealthRead @Inject constructor(
     /** True when a background read of [address] ([name] is its Bluetooth name) may start now. */
     fun mayStart(address: String, name: String): Boolean =
         policy.mayStart(
-            isH5600Family = WatchModelOverride.isH5600Family(name),
+            isH5600Family = org.avmedia.gshockapi.WatchInfo.isH5600Family(name),
             switchOn = AlwaysConnectedAllow.isEnabled(address),
             sessionActive = sessionManager.activeSession != null,
             busy = H5600Session.inFlight.get(),

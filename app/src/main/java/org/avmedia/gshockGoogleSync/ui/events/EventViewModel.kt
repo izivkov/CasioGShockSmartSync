@@ -49,6 +49,9 @@ class EventViewModel @Inject constructor(
     val isModified: StateFlow<Boolean> = sessionManager.isPendingSaveFlow(ComponentId.EVENTS)
         .stateIn(viewModelScope, SharingStarted.Eagerly, sessionManager.isPendingSave(ComponentId.EVENTS))
 
+    private val _isSending = MutableStateFlow(false)
+    val isSending: StateFlow<Boolean> = _isSending
+
     private val _isManualMode = MutableStateFlow(eventStorage.isManualMode())
     val isManualMode: StateFlow<Boolean> = _isManualMode
 
@@ -210,17 +213,24 @@ class EventViewModel @Inject constructor(
 
     fun sendEventsToWatch() {
         viewModelScope.launch {
+            if (_isSending.value) return@launch
+
             val setEventsAction =
                 actionContainer.getAction(ActionContainer.SetEventsAction::class.java)
             if (!setEventsAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
                 return@launch
             }
-            // Disable the Send button right away; it is re-enabled below only if the send fails.
-            val sent = _events.value
-            val previousBaseline = changes.baseline()
-            changes.setBaseline(sent, sent)
-            if (!setEventsAction.runWithEvents(appContext, sent)) {
-                changes.setBaseline(previousBaseline, _events.value)
+            _isSending.value = true
+            try {
+                // Disable the Send button right away; it is re-enabled below only if the send fails.
+                val sent = _events.value
+                val previousBaseline = changes.baseline()
+                changes.setBaseline(sent, sent)
+                if (!setEventsAction.runWithEvents(appContext, sent)) {
+                    changes.setBaseline(previousBaseline, _events.value)
+                }
+            } finally {
+                _isSending.value = false
             }
         }
     }
