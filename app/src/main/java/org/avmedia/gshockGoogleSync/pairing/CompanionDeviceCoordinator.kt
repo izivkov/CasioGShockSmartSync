@@ -108,7 +108,7 @@ class CompanionDeviceCoordinator @Inject constructor(
 
         if (background) {
             BackgroundConnection.active = true
-            backgroundHealthRead.noteAttempt()
+            backgroundHealthRead.noteAttempt(normalizedAddress)
         }
 
         // Like the official app: while the watch is advertising, retry quickly. A refused

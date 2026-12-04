@@ -16,8 +16,13 @@ class BackgroundReadPolicyTest {
     private val store = Store()
     private val policy = BackgroundReadPolicy(store, { now })
 
-    private fun due(h5600: Boolean = true, switchOn: Boolean = false, active: Boolean = false, busy: Boolean = false) =
-        policy.mayStart(h5600, switchOn, active, busy)
+    private fun due(
+        h5600: Boolean = true,
+        switchOn: Boolean = false,
+        active: Boolean = false,
+        busy: Boolean = false,
+        initialReadPending: Boolean = false,
+    ) = policy.mayStart(h5600, switchOn, active, busy, initialReadPending)
 
     @Test fun theQuietPeriodIsTenMinutes() {
         assertTrue(tenMinutes == 10 * 60_000L)
@@ -35,6 +40,17 @@ class BackgroundReadPolicyTest {
     @Test fun itDoesNotStartBeforeTenQuietMinutes() {
         store.lastMs = now - (tenMinutes - 1)
         assertFalse(due())
+    }
+
+    @Test fun anUninitializedWatchGetsItsFirstReadImmediately() {
+        policy.touch()
+        assertTrue(due(initialReadPending = true))
+    }
+
+    @Test fun anUninitializedFirstReadStillHonorsConnectionAndTransferGuards() {
+        assertFalse(due(initialReadPending = true, active = true))
+        assertFalse(due(initialReadPending = true, busy = true))
+        assertFalse(due(initialReadPending = true, switchOn = true))
     }
 
     @Test fun anyConnectionStartsTheQuietPeriodAgain() {

@@ -22,9 +22,9 @@ import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
 import timber.log.Timber
 
 /**
- * Reads the LifeLog of a DW-H5600 in the background: the watch advertises, its switch in the watch list is off, and nothing
- * has been connected for ten minutes ([BackgroundReadPolicy]). The app connects, reads, stores (the history and the plugins
- * get the result) and lets the watch go. The Health screen never reads: it shows what is stored.
+ * Reads the LifeLog of a DW-H5600 in the background: the watch advertises and its switch in the watch list is off. Its first
+ * read is immediate if it has no stored LifeLog; later reads wait for ten minutes of quiet ([BackgroundReadPolicy]). The app
+ * connects, reads, stores (the history and the plugins get the result) and lets the watch go. The Health screen never reads.
  *
  * The connection is marked [BackgroundConnection], so it stays on the pre-connection screen and is not remembered as the
  * last connected watch. If the person turns the watch's switch on meanwhile, the read stops and the connection is theirs.
@@ -48,16 +48,25 @@ class BackgroundHealthRead @Inject constructor(
     }
 
     /** True when a background read of [address] ([name] is its Bluetooth name) may start now. */
-    fun mayStart(address: String, name: String): Boolean =
-        policy.mayStart(
+    fun mayStart(address: String, name: String): Boolean {
+        val normalizedAddress = address.uppercase()
+        val hasRead = org.avmedia.gshockGoogleSync.history.LastReadStore.hasRead(context, normalizedAddress)
+        val firstAttempted = LocalDataStorage.get(context, firstAttemptKey(normalizedAddress)) == "true"
+        return policy.mayStart(
             isH5600Family = org.avmedia.gshockapi.WatchInfo.isH5600Family(name),
-            switchOn = AlwaysConnectedAllow.isEnabled(address),
+            switchOn = AlwaysConnectedAllow.isEnabled(normalizedAddress),
             sessionActive = sessionManager.activeSession != null,
             busy = H5600Session.inFlight.get(),
+            initialReadPending = !hasRead && !firstAttempted,
         )
+    }
 
-    /** A background attempt starts: it counts as activity, so a watch that cannot be reached is not tried every advertisement. */
-    fun noteAttempt() = policy.touch()
+    /** A background attempt starts: it counts as activity and is not retried on every advertisement. */
+    fun noteAttempt(address: String) {
+        val normalizedAddress = address.uppercase()
+        LocalDataStorage.put(context, firstAttemptKey(normalizedAddress), "true")
+        policy.touch()
+    }
 
     /**
      * The watch is connected: waits until it is ready, reads the LifeLog, stores it and disconnects. Never throws (a failure is
@@ -131,4 +140,6 @@ class BackgroundHealthRead @Inject constructor(
         /** The LifeLog transfer is slow; it may take minutes. */
         private const val READ_TIMEOUT_MS = 3 * 60_000L
     }
+
+    private fun firstAttemptKey(address: String) = "H5600FirstBackgroundAttempt_$address"
 }

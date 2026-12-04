@@ -132,7 +132,7 @@ Some workout values (distance, pace, speed and cadence) are not fully decoded ye
 The LifeLog is slow to transfer, so the app reads it **in the background only**. The Health screen does not read the watch: it shows what was read last.
 
 - **When:** the DW-H5600 keeps advertising, and its switch in the watch list is **off**. The app connects, reads the LifeLog, stores it and lets the watch go.
-- **Not in your way:** it reads only if no watch has been connected, or has tried to connect, for the last 10 minutes. A read counts as a connection, so the next one is at least 10 minutes later, however long the watch keeps advertising.
+- **Not in your way:** the first read is immediate if no LifeLog has been stored for that watch. After that, it reads only if no watch has been connected, or has tried to connect, for the last 10 minutes. A read counts as a connection, so the next one is at least 10 minutes later, however long the watch keeps advertising.
 - **On screen:** a background read stays on the pre-connection screen and does not move the red arrow in the watch list.
 - **Switch on:** turn the switch on for normal use. If you do it while a background read is running, the read stops and the connection becomes yours.
 - **Through plugins** such as Home Assistant and Health Connect, which receive each read (see [Plugins](#plugins)).

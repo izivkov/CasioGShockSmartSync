@@ -5,6 +5,7 @@ import java.time.LocalDateTime
 import org.avmedia.gshockGoogleSync.watch.AppStores
 import org.avmedia.gshockGoogleSync.watch.CurrentWatch
 import org.avmedia.gshockapi.model.StepCounterData
+import timber.log.Timber
 
 /**
  * The time and step goal of the last stored LifeLog read of each watch, for the stored day shown before a new read.
@@ -35,6 +36,20 @@ object LastReadStore {
             stepGoal = store.get(watch, W_GOAL)?.value?.toIntOrNull(),
         )
     }.getOrNull()
+
+    fun hasRead(context: Context, address: String): Boolean {
+        return try {
+            val watch = org.avmedia.gshockGoogleSync.watch.WatchKeys.of(address)
+            val store = AppStores.watchStore(context)
+            if (store.get(watch, W_AT) == null && store.get(watch, W_GOAL) == null) {
+                migrate(context, store, watch)
+            }
+            store.get(watch, W_AT) != null || store.get(watch, W_GOAL) != null
+        } catch (error: Exception) {
+            Timber.w(error, "Checking whether health data was previously stored failed")
+            false
+        }
+    }
 
     /** The one-watch values of older versions go to the legacy owner, once. */
     private fun migrate(context: Context, store: org.avmedia.gshockGoogleSync.watch.WatchStore, watch: String) {
