@@ -25,8 +25,8 @@ android {
         applicationId = "org.avmedia.gshockGoogleSync"
         minSdk = 26
         targetSdk = 37
-        versionCode = 42934
-        versionName = "42.9.34"
+        versionCode = 42935
+        versionName = "42.9.35"
         buildConfigField "String", "LIBRARY_VERSION", "\"GShockAPI ${libs.versions.gshockapi.get()}\""
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -109,8 +109,8 @@ android {
 }
 
 dependencies {
-    // implementation(libs.gshockapi)
-    implementation project(':api')
+    implementation(libs.gshockapi)
+    // implementation project(':api')
 
     // The plugin interface (ExcuseMi/smartsync-plugins, JitPack); plugins depend on it only.
     implementation(libs.smartsync.plugin.api)

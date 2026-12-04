@@ -1,4 +1,4 @@
-# Release Notes - Casio G-Shock Smart Sync v43.0.0 — November 30, 2026
+# Release Notes - Casio G-Shock Smart Sync v42.9.34 — December 3, 2026
 
 ## Highlights
 
@@ -18,6 +18,7 @@
 * **ABL-100 Header Cleanup**: Resolved a duplicate "Today" section header on the ABL-100 step counter card.
 
 ### 🛡️ GShockAPI & Protocol Engine Hardening
+* **GShockAPI 2.0.3 Upgrade**: Upgraded core `gshockapi` library dependency to `2.0.3` for enhanced BLE communication stability and decoupled `:api` dependency.
 * **BLE Notification Queueing Stability**: Optimized GATT notification subscription queueing during watch initialization, preventing descriptor write collisions (`status=-3`).
 * **Complete Raw Setting Notification Handlers**: Registered missing H5600 setting notification handlers for codes `0x41` (65 / Heart Rate), `0x42`, `0x51`, and `0x54` in `WatchProtocol.kt`, eliminating unregistered notification warnings.
 * **Raw Settings Retry Resilience**: Enhanced `RawSettingIO` read retries (`TRIES = 3`) to prevent basic settings (`0x13`) timeouts during early connection setup.

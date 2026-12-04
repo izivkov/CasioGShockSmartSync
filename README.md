@@ -4,7 +4,7 @@
   <a href="https://f-droid.org/en/packages/org.avmedia.gshockGoogleSync/"><img src="https://img.shields.io/badge/F--Droid-Available-brightgreen" alt="F-Droid"></a>
   <a href="https://play.google.com/store/apps/details?id=org.avmedia.gshockGoogleSync"><img src="https://img.shields.io/badge/Google%20Play-Get%20it%20on-blue?logo=google-play&logoColor=white" alt="Google Play"></a>
   <a href="https://github.com/izivkov/CasioGShockSmartSync"><img src="https://img.shields.io/badge/GitHub-Source-blue" alt="GitHub"></a>
-  <a href="https://github.com/izivkov/CasioGShockSmartSync/releases"><img src="https://img.shields.io/badge/version-42.9.30-blue" alt="Version"></a>
+  <a href="https://github.com/izivkov/CasioGShockSmartSync/releases"><img src="https://img.shields.io/badge/version-42.9.34-blue" alt="Version"></a>
   <a href="#"><img src="https://img.shields.io/badge/Connection-Fast-green" alt="Connection Speed"></a>
 </p>
 
@@ -16,8 +16,9 @@ It offers a faster, privacy-focused, and more powerful alternative to the offici
 
 ## What's New
 
-### Instant Action Synchronization & UI Refinements (v43.0.0)
+### Instant Action Synchronization & UI Refinements (v42.9.34)
 
+- **GShockAPI 2.0.3 Upgrade**: Upgraded core `gshockapi` library dependency to `2.0.3` for enhanced BLE communication stability and decoupled `:api` module dependency.
 - **Instant Action Sync**: Selecting/deselecting any action or changing settings on the Actions screen now updates the watch scratchpad (`0x22`) and persists locally immediately—no Save button required.
 - **Smart Alarm Time Formatting**: Smart Alarm times on the Alarms tab now adapt dynamically to system 12-hour/24-hour locale settings.
 - **Scrollable Watch List**: The pre-connection screen features a scrollable paired watch card anchored directly below the watch graphic.
