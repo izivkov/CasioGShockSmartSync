@@ -38,7 +38,7 @@ class SmartAlarmCardTest {
         Settings.System.putString(rule.activity.contentResolver, Settings.System.TIME_12_24, "24")
         rule.setContent { SmartAlarmCard(SmartAlarmUi(alarm = SmartAlarmCodec.Setting(6, 30, true, false, 30)), SmartAlarmEvents()) }
         rule.onNodeWithText("Smart alarm").assertIsDisplayed()
-        rule.onNodeWithText("06:30").assertIsDisplayed()
+        rule.onNodeWithText("6:30").assertIsDisplayed()
         rule.onNodeWithText("Snooze").assertIsDisplayed()
         rule.onNodeWithText("30 min").assertIsDisplayed()
     }

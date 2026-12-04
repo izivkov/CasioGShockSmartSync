@@ -33,8 +33,8 @@ class HealthVariablesTest {
             heartRate = HeartRateSummary(maxBpm = 141, minBpm = 52, restingBpm = 58),
             recentHeartRate = HeartRateSamples(count = 4, minBpm = 66, maxBpm = 78, averageBpm = 71),
             activity = ActivitySeconds(
-                runSeconds = 0, walkSeconds = 3600, cycleSeconds = 600, zeroSeconds = 0,
-                otherSeconds = 60, stillSeconds = 20000, activeSeconds = 4260,
+                runSeconds = 0, walkSeconds = 3600, cycleSeconds = 600, sittingSeconds = 0,
+                otherSeconds = 60, unnamedSeconds = 20000, activeSeconds = 4260,
             ),
             stepGoal = 8000,
             lifeLogPending = false,
