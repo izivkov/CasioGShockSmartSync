@@ -25,8 +25,8 @@ android {
         applicationId = "org.avmedia.gshockGoogleSync"
         minSdk = 26
         targetSdk = 37
-        versionCode = 42937
-        versionName = "42.9.37"
+        versionCode = 42938
+        versionName = "42.9.38"
         buildConfigField "String", "LIBRARY_VERSION", "\"GShockAPI ${libs.versions.gshockapi.get()}\""
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
