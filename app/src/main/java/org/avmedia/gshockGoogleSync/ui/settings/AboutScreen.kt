@@ -68,7 +68,7 @@ fun SettingsBottomLinks(onOpenPlugins: () -> Unit, onOpenAbout: () -> Unit, vm: 
 
 /** The licences and credits About shows. */
 internal val CREDITS: List<Pair<String, String>> = listOf(
-    "Smart Sync" to "Apache License 2.0 (the LICENSE file of the app's repository).",
+    "Smart Sync" to "MIT License 2.0 (the LICENSE file of the app's repository).",
     "G-Shock library (GShockAPI)" to "MIT License.",
     "Home Assistant icon" to "Material Design Icons (Pictogrammers), Apache License 2.0.",
     "Tide data" to TideStations.ATTRIBUTION,
