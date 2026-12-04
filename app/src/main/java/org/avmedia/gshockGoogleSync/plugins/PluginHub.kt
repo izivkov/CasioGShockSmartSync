@@ -33,6 +33,7 @@ import org.avmedia.gshockGoogleSync.watch.WatchKeys
 import org.avmedia.gshockGoogleSync.watchvalues.RawSettings
 import org.avmedia.gshockGoogleSync.watchvalues.RawWatchRequest
 import org.avmedia.gshockGoogleSync.watchvalues.SettingType
+import org.avmedia.gshockGoogleSync.watchvalues.HealthVariables
 import org.avmedia.gshockGoogleSync.watchvalues.WatchSettingRegistry
 import org.avmedia.gshockGoogleSync.watchvalues.WatchVariables
 import org.avmedia.gshockapi.AppNotification
@@ -140,7 +141,14 @@ class PluginHub @Inject constructor(
     fun start() {
         if (started) return
         started = true
-        H5600Session.onDownloaded = { post { onHealthRead() } }
+        H5600Session.onDownloaded = { data ->
+            val watch = CurrentWatch.key().takeIf { it.isNotBlank() }?.let(::WatchId)
+            if (watch == null) {
+                AppLog.failure(LogSource.App, "Plugins: health data arrived without a current watch")
+            } else {
+                post { onHealthRead(watch, data) }
+            }
+        }
         WorkoutStore.onDownloaded = { post { onWorkoutStored() } }
         runtime.register(load())
         scope.launch {
@@ -340,9 +348,7 @@ class PluginHub @Inject constructor(
         post { runtime.dispatch(WatchEvent.WatchRemoved(WatchId(key))) }
     }
 
-    private suspend fun onHealthRead() {
-        val key = CurrentWatch.key().takeIf { it.isNotBlank() } ?: return
-        val data = H5600Session.data
+    private suspend fun onHealthRead(watch: WatchId, data: org.avmedia.gshockapi.model.StepCounterData) {
         runCatching {
             val batch = HistoryMapper.map(data)
             val dates = (batch.days.map { it.date } + batch.hours.map { it.date } + batch.nights.map { it.date } + batch.hrSlots.map { it.date })
@@ -354,9 +360,11 @@ class PluginHub @Inject constructor(
                 if (batch.nights.isNotEmpty()) add(DataKind.Nights)
             }
             val range = HistoryRange.days(dates.minOrNull() ?: LocalDate.now(), dates.maxOrNull() ?: LocalDate.now())
-            runtime.dispatch(WatchEvent.HealthRead(WatchId(key), range, kinds))
+            runtime.dispatch(WatchEvent.HealthRead(watch, range, kinds))
         }.onFailure { AppLog.failure(LogSource.App, "Plugins: the health read event failed", it) }
-        readValues(ValueCause.HEALTH_READ)
+        val wanted = runtime.needs().values.orEmpty()
+        val fresh = HealthVariables.values(data).filterKeys { it in wanted }
+        if (fresh.isNotEmpty()) runtime.dispatch(values.update(watch, ValueCause.HEALTH_READ, fresh))
     }
 
     private suspend fun onWorkoutStored() {

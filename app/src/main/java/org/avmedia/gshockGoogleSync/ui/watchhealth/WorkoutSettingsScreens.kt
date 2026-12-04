@@ -106,7 +106,7 @@ internal fun WorkoutActivityContent(
             Section("Auto lap and pause")
             val run = ui.run
             SwitchRow("Auto pause", run?.autoPause ?: false, can && run != null) { viewModel.setAutoPause(it) }
-            SwitchRow("Auto run detection", run?.autoRunDetection ?: false, can && run != null) { viewModel.setAutoRunDetection(it) }
+            SwitchRow("Auto run detection", run?.trainingAlerts ?: false, can && run != null) { viewModel.setAutoRunDetection(it) }
             SwitchRow("Use the phone's location", run?.phoneLocation ?: false, can && run != null) { viewModel.setPhoneLocation(it) }
             Section("Heart rate")
             val hr = ui.heartRate
@@ -117,10 +117,12 @@ internal fun WorkoutActivityContent(
             SwitchRow("Zone alert", flags?.zoneAlert ?: false, can && flags != null) { viewModel.setZoneAlert(it) }
             ValueRow("Target zone and limits", hr?.let { "Zone ${it.zone}, ${it.lowBpm} to ${it.highBpm} bpm" } ?: NO_ANSWER, false, note = "Read only")
             Section("Training alerts")
+
             val alerts = ui.alerts
-            ValueRow("Distance alert", alerts?.let { TrainingAlertCodec.REPEATS[it.distanceRepeat] } ?: NO_ANSWER, can && alerts != null) { picker = "distance" }
-            ValueRow("Calories alert", alerts?.let { TrainingAlertCodec.REPEATS[it.caloriesRepeat] } ?: NO_ANSWER, can && alerts != null) { picker = "calories" }
-            ValueRow("Altitude alert", alerts?.let { TrainingAlertCodec.REPEATS[it.altitudeRepeat] } ?: NO_ANSWER, can && alerts != null) { picker = "altitude" }
+            ValueRow("Distance alert", alerts?.let { repeatText(it.distanceRepeat) } ?: NO_ANSWER, can && alerts != null) { picker = "distance" }
+            ValueRow("Calories alert", alerts?.let { repeatText(it.caloriesRepeat) } ?: NO_ANSWER, can && alerts != null) { picker = "calories" }
+            ValueRow("Altitude alert", alerts?.let { repeatText(it.altitudeRepeat) } ?: NO_ANSWER, can && alerts != null) { picker = "altitude" }
+
             Section("Screens")
             val screens = ui.screens
             if (screens == null) {
@@ -140,12 +142,30 @@ internal fun WorkoutActivityContent(
     val alerts = ui.alerts
     when (picker) {
         "hr" -> if (hr != null) ChoiceDialog("Heart rate measurement", HEART_RATE_MODES, hr.mode, { close(); viewModel.setHeartRateMode(it) }, close)
-        "distance" -> if (alerts != null) ChoiceDialog("Distance alert", TrainingAlertCodec.REPEATS, alerts.distanceRepeat, { close(); viewModel.setDistanceRepeat(it) }, close)
-        "calories" -> if (alerts != null) ChoiceDialog("Calories alert", TrainingAlertCodec.REPEATS, alerts.caloriesRepeat, { close(); viewModel.setCaloriesRepeat(it) }, close)
-        "altitude" -> if (alerts != null) ChoiceDialog("Altitude alert", TrainingAlertCodec.REPEATS, alerts.altitudeRepeat, { close(); viewModel.setAltitudeRepeat(it) }, close)
+
+        "distance" -> if (alerts != null) ChoiceDialog("Distance alert", REPEAT_OPTIONS, repeatIndex(alerts.distanceRepeat), { close(); viewModel.setDistanceRepeat(repeatValue(it)) }, close)
+        "calories" -> if (alerts != null) ChoiceDialog("Calories alert", REPEAT_OPTIONS, repeatIndex(alerts.caloriesRepeat), { close(); viewModel.setCaloriesRepeat(repeatValue(it)) }, close)
+        "altitude" -> if (alerts != null) ChoiceDialog("Altitude alert", REPEAT_OPTIONS, repeatIndex(alerts.altitudeRepeat), { close(); viewModel.setAltitudeRepeat(repeatValue(it)) }, close)
+
         else -> Unit
     }
 }
+
+private val REPEAT_OPTIONS = listOf("Off") + (1..10).map { if (it == 1) "1 time" else "$it times" } + listOf("No limit")
+
+private fun repeatIndex(repeat: Int): Int = when (repeat) {
+    in 0..10 -> repeat
+    TrainingAlertCodec.NO_LIMIT -> 11
+    else -> 0
+}
+
+private fun repeatValue(index: Int): Int = when (index) {
+    in 0..10 -> index
+    11 -> TrainingAlertCodec.NO_LIMIT
+    else -> 0
+}
+
+private fun repeatText(repeat: Int): String = REPEAT_OPTIONS[repeatIndex(repeat)]
 
 @Composable
 private fun Section(title: String) {

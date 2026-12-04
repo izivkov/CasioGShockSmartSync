@@ -2,7 +2,10 @@ package org.avmedia.gshockGoogleSync.ui.health
 
 import CachedIO
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.avmedia.gshockapi.model.StepCounterData
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,16 +32,31 @@ class H5600SessionCacheTest {
     @Test fun aStoredTransferIsTheConnectionsData() = runBlocking<Unit> {
         assertNull(H5600Session.data)
         var kept: StepCounterData? = null
-        var pushed = 0
+        var downloaded: StepCounterData? = null
         H5600Session.onStored = { kept = it }
-        H5600Session.onDownloaded = { pushed++ }
+        H5600Session.onDownloaded = { downloaded = it }
 
         val merged = H5600Session.store(transfer(100))
 
         assertSame(merged, H5600Session.data)
         assertSame(merged, kept)
-        assertEquals(1, pushed)
+        assertSame(merged, downloaded)
         assertSame("it is in the library's cache, not in a cache of this object", merged, CachedIO.getOrNull<StepCounterData>("H5600_LIFELOG"))
+    }
+
+    @Test fun downloadedIsNotAnnouncedUntilHistoryStorageCompletes() = runBlocking {
+        val persisted = CompletableDeferred<Unit>()
+        var announced = false
+        H5600Session.onStored = { persisted.await() }
+        H5600Session.onDownloaded = { announced = true }
+
+        val transfer = async { H5600Session.store(transfer(100)) }
+        yield()
+        assertFalse(announced)
+
+        persisted.complete(Unit)
+        transfer.await()
+        assertTrue(announced)
     }
 
     @Test fun theDayIsMergedBeforeItIsKept() = runBlocking<Unit> {

@@ -147,6 +147,16 @@ class SpiHostRulesTest {
         assertEquals(listOf(1L, null, 3L), fresh["health.slots"])
     }
 
+    @Test fun backgroundHealthValuesUpdateWithoutReadingTheWatch() {
+        val host = WatchValuesHost({ error("health values are supplied by the stored transfer") }, WatchStore(Mem()), { 1234L })
+        val event = host.update(w, ValueCause.HEALTH_READ, mapOf("health.steps_today" to 456, "health.hr_rest" to null))
+
+        assertEquals(ValueCause.HEALTH_READ, event.cause)
+        assertEquals(mapOf("health.steps_today" to 456L), event.values.values)
+        assertEquals(mapOf("health.steps_today" to 1234L), event.values.readAtMillis)
+        assertEquals(event.values, host.kept(w))
+    }
+
     // S8: the storage contract.
     @Test fun storageRefusesBadKeysAndOversizeAndBatchesWrites() {
         val mem = Mem()

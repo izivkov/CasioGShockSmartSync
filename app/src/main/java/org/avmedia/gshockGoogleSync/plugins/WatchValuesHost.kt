@@ -31,6 +31,20 @@ class WatchValuesHost(
         val now = clock()
         val ctx = VariableContext(wireOf(cause), java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime().withNano(0), connected)
         val fresh = registry().resolve(ctx, wanted).filterValues { it != null }.mapValues { normalise(it.value) }
+        return update(watch, cause, fresh, now)
+    }
+
+    /** Stores and publishes values already computed from a completed background transfer. */
+    fun update(watch: WatchId, cause: ValueCause, fresh: Map<String, Any?>): WatchEvent.ValuesUpdated =
+        update(watch, cause, fresh, clock())
+
+    private fun update(
+        watch: WatchId,
+        cause: ValueCause,
+        values: Map<String, Any?>,
+        now: Long,
+    ): WatchEvent.ValuesUpdated {
+        val fresh = values.filterValues { it != null }.mapValues { normalise(it.value) }
         val old = kept(watch)
         val merged = WatchValues(watch, old.values + fresh, old.readAtMillis + fresh.keys.associateWith { now })
         runCatching { store.put(watch.key, KEY, gson.toJson(Kept(merged.values, merged.readAtMillis))) }

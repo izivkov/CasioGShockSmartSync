@@ -16,13 +16,13 @@ internal object H5600Session {
     /** One LifeLog transfer at a time, shared by the Health screen and the plugins' reads. */
     val inFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    /** Called when a LifeLog read has just been stored (starts the Home Assistant push). */
+    /** Called with the stored transfer after its history has been recorded. */
     @Volatile
-    var onDownloaded: (() -> Unit)? = null
+    var onDownloaded: ((StepCounterData) -> Unit)? = null
 
-    /** Called with every stored transfer: the health history keeps what it decoded. */
+    /** Called with every stored transfer; may suspend until durable history is written. */
     @Volatile
-    var onStored: ((StepCounterData) -> Unit)? = null
+    var onStored: (suspend (StepCounterData) -> Unit)? = null
 
     /**
      * Lays a new transfer over the stored day (set by the app: [org.avmedia.gshockGoogleSync.history.TodayHours] with the
@@ -42,7 +42,7 @@ internal object H5600Session {
         }
         CachedIO.put(KEY, merged)
         onStored?.invoke(merged)
-        onDownloaded?.invoke()
+        onDownloaded?.invoke(merged)
         return merged
     }
 

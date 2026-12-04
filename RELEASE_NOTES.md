@@ -1,10 +1,13 @@
-# Release Notes - Casio G-Shock Smart Sync v42.9.34 — December 3, 2026
+# Release Notes - Casio G-Shock Smart Sync v42.9.38 — December 4, 2026
 
 ## Highlights
 
 ### ⚡ Actions Screen Immediate Scratchpad Sync & Instant Save
 * **Instant Scratchpad Updates**: Selecting or deselecting any action switch (Set Time, Reminders, Find Phone, Flashlight, Voice Assist, Next Track, Play/Pause, Prayer Alarms, Photo, Phone Dial, or Plugin Actions), changing camera orientation, or modifying phone numbers now updates the watch scratchpad (`0x22`) over Bluetooth and persists locally to `LocalDataStorage` instantly.
 * **Save Button Removed**: Removed the "Save" button from the bottom of the Actions screen for a seamless, real-time configuration experience.
+
+### 🏃 Health Data Sync Reliability
+* **Background Health Read Fixes**: Enhanced background health data update handling (`BackgroundHealthRead`, `BackgroundReadPolicy`, `LastReadStore`) to ensure consistent health data polling and accurate last-read timestamps.
 
 ### ⌚ Smart Alarm Locale Time Formatting
 * **12-Hour / 24-Hour Smart Alarm**: Updated the Smart Alarm card on the Alarms screen to format time dynamically according to system locale settings (12-hour AM/PM vs. 24-hour), matching the time formatting of standard watch alarms.
@@ -18,7 +21,7 @@
 * **ABL-100 Header Cleanup**: Resolved a duplicate "Today" section header on the ABL-100 step counter card.
 
 ### 🛡️ GShockAPI & Protocol Engine Hardening
-* **GShockAPI 2.0.3 Upgrade**: Upgraded core `gshockapi` library dependency to `2.0.3` for enhanced BLE communication stability and decoupled `:api` dependency.
+* **GShockAPI 2.0.4 Upgrade**: Upgraded core `gshockapi` library dependency to `2.0.4` for enhanced BLE communication stability and decoupled `:api` dependency.
 * **BLE Notification Queueing Stability**: Optimized GATT notification subscription queueing during watch initialization, preventing descriptor write collisions (`status=-3`).
 * **Complete Raw Setting Notification Handlers**: Registered missing H5600 setting notification handlers for codes `0x41` (65 / Heart Rate), `0x42`, `0x51`, and `0x54` in `WatchProtocol.kt`, eliminating unregistered notification warnings.
 * **Raw Settings Retry Resilience**: Enhanced `RawSettingIO` read retries (`TRIES = 3`) to prevent basic settings (`0x13`) timeouts during early connection setup.

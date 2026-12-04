@@ -149,7 +149,7 @@ class WorkoutActivityViewModel @Inject constructor(private val access: WatchSett
 
     fun setAutoPause(on: Boolean) = item("Auto pause", ActivityItemCodec.RUN, RunMeasurementCodec.FLAG_BYTES) { RunMeasurementCodec.withAutoPause(it, on) }
 
-    fun setAutoRunDetection(on: Boolean) = item("Auto run detection", ActivityItemCodec.RUN, RunMeasurementCodec.FLAG_BYTES) { RunMeasurementCodec.withAutoRunDetection(it, on) }
+    fun setAutoRunDetection(on: Boolean) = item("Auto run detection", ActivityItemCodec.RUN, RunMeasurementCodec.FLAG_BYTES) { RunMeasurementCodec.withTrainingAlerts(it, on) }
 
     fun setPhoneLocation(on: Boolean) = item("Use the phone's location", ActivityItemCodec.RUN, RunMeasurementCodec.FLAG_BYTES) { RunMeasurementCodec.withPhoneLocation(it, on) }
 
