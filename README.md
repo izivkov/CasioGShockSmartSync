@@ -14,50 +14,6 @@ It offers a faster, privacy-focused, and more powerful alternative to the offici
 
 ---
 
-## What's New
-
-### Instant Action Synchronization & Health Data Fixes (v42.9.38)
-
-- **GShockAPI 2.0.4 Upgrade**: Upgraded core `gshockapi` library dependency to `2.0.4` for enhanced BLE communication stability and health data sync fixes.
-- **Health Data Synchronization Fixes**: Improved background health data sync reliability and last-read timestamp tracking.
-- **Instant Action Sync**: Selecting/deselecting any action or changing settings on the Actions screen now updates the watch scratchpad (`0x22`) and persists locally immediately—no Save button required.
-- **Smart Alarm Time Formatting**: Smart Alarm times on the Alarms tab adapt dynamically to system 12-hour/24-hour locale settings.
-- **Scrollable Watch List**: The pre-connection screen features a scrollable paired watch card anchored directly below the watch graphic.
-- **Protocol Stability & BLE Hardening**: Optimized GATT notification descriptor queueing and raw setting handlers (`0x41`, `0x42`, `0x51`, `0x54`), preventing startup BLE write timeouts.
-
-### DW-H5600 (G-SQUAD): full support and a complete health picture
-
-- **Health screen** with today's steps, energy, activity time, heart rate, blood oxygen, cardio load and breathing exercises.
-- **History on your phone**: week and month charts of steps, heart rate and sleep, a detail view for each day, and CSV or JSON export.
-- **Sleep** for each night: sleep score, Nightly Recharge status, time asleep, deep, light, REM and awake time.
-- **Workouts** with laps and samples (heart rate, altitude, cadence, and GPS when the watch recorded it), also exportable.
-- **Background health read**: when the watch advertises and its switch in the watch list is off, the app connects by itself, reads the LifeLog and lets the watch go, at most every 10 minutes and only when you have not been using the app.
-- **Watch settings** for the DW-H5600 family: watch face, health settings (units, heart rate measurement, bedtime, night window, step goal), activity list, notification sounds and tide data.
-
-Details: [DW-H5600 Health Data](#dw-h5600-health-data).
-
-### Plugins: Build & Ship New Features Independently
-
-G-Shock Smart Sync now features an open **plugin architecture** that lets developers add new functionality to the app without touching the core codebase.
-
-#### Why Build a Plugin?
-* **Develop independently:** You do not need to clone, build, or understand the entire G-Shock Smart Sync app to add a feature. Build, test, and maintain your extension as a standalone project on your own schedule.
-* **Plug straight into the app:** Use the open plugin interface to react to watch events, read supported data, or trigger actions—without waiting on core app releases or managing complex pull requests against the main repository.
-* **Explicit permission boundaries:** Each plugin declares exactly what data it reads, what it may control, and where data is sent, making integrations transparent and safe for users to adopt.
-
-#### Existing Plugins
-A growing collection of third-party plugins is already available in **[smartsync-plugins](https://github.com/ExcuseMi/smartsync-plugins)**, including:
-* **Home Assistant**
-* **Health Connect**
-* **TRMNL**
-* **Tasker** (and more)
-
-#### Create Your Own Extension
-Have an idea for an integration, automation, or external display? Build your own plugin using the open plugin interface and connect it directly to the app—no changes to the core codebase required.
-
-* **More details:** [Plugins](#plugins) | [How plugins work](docs/plugin-architecture.md)
-
----
 
 ## Key Features
 
@@ -94,98 +50,6 @@ The app works with many Bluetooth-enabled G-Shock, Edifice, Oceanus, and Pro Tre
 | **Oceanus** | OCW-S400 | Manta S400 series |
 | **Others** | ABL-100WE, GBD-100/200, GBD-H1000/H2000, GPR-B1000 | Step trackers, GPS, and sensors |
 
----
-
-## DW-H5600 Health Data
-
-The DW-H5600 (and the GBX-H5600 family) records steps, heart rate, blood oxygen, sleep and workouts on the watch. The app reads that record, the watch's **LifeLog**, over Bluetooth **without a Casio ID**, and keeps it on your phone.
-
-### Today
-
-The Health screen shows, from the latest read:
-
-| Data | What you see |
-|:---|:---|
-| Steps and activity | Steps and the step goal, energy (an estimate) and the time walking, cycling and active |
-| Heart rate | The day's highest and lowest, the resting rate, the most recent reading and the heart rate through the day |
-| Blood oxygen | The latest reading and when it was taken |
-| Cardio load | The load ratio and status, strain and tolerance |
-| Breathing exercises | When the latest one was done and how many came with this read |
-| Watch status | When the data was last read, and whether new data is waiting on the watch |
-
-### History
-
-Every read is stored in a database **on your phone**, so the history grows with each read.
-
-- **Week and Month charts** for steps, heart rate (resting and highest) and sleep.
-- **Tap a day** for its detail: steps per hour, distance, energy, active minutes, time walking, running and still, resting, lowest and highest heart rate, blood oxygen, and floors climbed and descended.
-- **Sleep** for each night: sleep score, Nightly Recharge status, when you fell asleep and woke up, total, deep, light, REM and awake time, heart rate and breathing rate.
-- **Export** the whole history as CSV or JSON from the share sheet. A gap in the data is an empty cell (CSV) or `null` (JSON), never a 0.
-
-### Workouts
-
-Workouts are read from the watch and stored with their laps and samples: heart rate, altitude, cadence and, when the watch recorded a route, GPS position. They can be exported as CSV or JSON.
-
-Some workout values (distance, pace, speed and cadence) are not fully decoded yet. They are marked **unconfirmed** in the app and in the export, and should not be trusted as exact.
-
-### Reading the data
-
-The LifeLog is slow to transfer, so the app reads it **in the background only**. The Health screen does not read the watch: it shows what was read last.
-
-- **When:** the DW-H5600 keeps advertising, and its switch in the watch list is **off**. The app connects, reads the LifeLog, stores it and lets the watch go.
-- **Not in your way:** the first read is immediate if no LifeLog has been stored for that watch. After that, it reads only if no watch has been connected, or has tried to connect, for the last 10 minutes. A read counts as a connection, so the next one is at least 10 minutes later, however long the watch keeps advertising.
-- **On screen:** a background read stays on the pre-connection screen and does not move the red arrow in the watch list.
-- **Switch on:** turn the switch on for normal use. If you do it while a background read is running, the read stops and the connection becomes yours.
-- **Through plugins** such as Home Assistant and Health Connect, which receive each read (see [Plugins](#plugins)).
-
-### Watch settings for the DW-H5600 family
-
-At the top of Settings:
-
-- **Watch face**, and what the top-right place shows on the custom face.
-- **Watch health settings**: length unit, heart rate measurement, bedtime and wake-up time, night window, step reminder and step goal.
-- **Activity settings**: which activities the watch shows and in what order, and the settings of each.
-- **Notifications**: sound and vibration mode, per-event switches, the sound pattern, language, and off at night.
-- **Tide**: what the watch shows, three points of your own, and a port from open data.
-
-### Privacy
-
-Health data stays on your phone. It leaves only when you export it, or when you turn on a plugin that sends it, and the plugin tells you where. The technical background of the LifeLog frames is in [docs/sleep-research.md](docs/sleep-research.md).
-
----
-
-## Plugins
-
-Plugins connect Smart Sync to other apps and services, so the watch's data and controls can be used outside the app. The plugin system is built to keep your data under your control:
-
-- **Off until you turn them on.** Plugins are enabled through the app's plugin architecture but do nothing until you switch one on in **Settings > Plugins**.
-- **They say what they do.** Before you turn a plugin on you see what it reads (steps, heart rate, sleep, ...), what it may control on the watch, and where it sends data.
-- **The app keeps them to it.** What a plugin did not declare, it does not get.
-- **Your phone, your choice.** You can turn a plugin off at any time and delete the data it stored.
-
-### Plugins in this version
-
-The plugins are developed in [**smartsync-plugins**](https://github.com/ExcuseMi/smartsync-plugins), a separate project that also holds the plugin interface.
-
-| Plugin | What it does |
-|:---|:---|
-| [**Home Assistant**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/homeassistant) | The watch in Home Assistant through MQTT: battery, steps, heart rate, sleep and workouts as sensors; the watch face, auto light, heart rate mode, alarms and bedtime as controls; notifications to the watch; the watch button as a trigger; and history in Home Assistant's long-term statistics. The same MQTT topics work with openHAB, Node-RED and ioBroker. |
-| [**Health Connect**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/healthconnect) | Writes steps, heart rate, resting heart rate, oxygen saturation, sleep sessions and exercise sessions to Android Health Connect, so apps such as Google Fit can show them. It only writes and never reads Health Connect. |
-| [**TRMNL**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/trmnl) | Sends the watch's values to a TRMNL e-ink display through a private plugin webhook, within TRMNL's rate limits. |
-| [**Tasker**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/tasker) | Watch events and states for Tasker, MacroDroid and Automate profiles, and watch actions for their tasks. In the plugin repository; not part of this build. |
-
-### Using a plugin
-
-1. Open **Settings > Plugins**.
-2. Tap a plugin to read what it does, what it needs and what it reads, controls and sends.
-3. Switch it on. The app asks for any Android permission it needs, and the plugin may open its own settings screen.
-4. The plugin's card shows its status. Switch it off, or delete its data, from the same place.
-
-### Writing your own plugin
-
-A plugin is an Android library that implements one interface. The plugin repository has the interface, the rules and four working examples. How the app loads, limits and serves plugins is described in [**How plugins work**](docs/plugin-architecture.md).
-
----
 
 ## App Walkthrough
 
@@ -286,6 +150,97 @@ G-Shock Smart Sync is built with privacy in mind. We do not require an account, 
 - **Open Source**: The code is transparent and auditable.
 
 Read our full [Privacy Policy](https://izivkov.github.io/CasioGShockSmartSync/) for more details.
+
+---
+
+## DW-H5600 Health Data
+
+The DW-H5600 (and the GBX-H5600 family) records steps, heart rate, blood oxygen, sleep and workouts on the watch. The app reads that record, the watch's **LifeLog**, over Bluetooth **without a Casio ID**, and keeps it on your phone.
+
+### Today
+
+The Health screen shows, from the latest read:
+
+| Data | What you see |
+|:---|:---|
+| Steps and activity | Steps and the step goal, energy (an estimate) and the time walking, cycling and active |
+| Heart rate | The day's highest and lowest, the resting rate, the most recent reading and the heart rate through the day |
+| Blood oxygen | The latest reading and when it was taken |
+| Cardio load | The load ratio and status, strain and tolerance |
+| Breathing exercises | When the latest one was done and how many came with this read |
+| Watch status | When the data was last read, and whether new data is waiting on the watch |
+
+### History
+
+Every read is stored in a database **on your phone**, so the history grows with each read.
+
+- **Week and Month charts** for steps, heart rate (resting and highest) and sleep.
+- **Tap a day** for its detail: steps per hour, distance, energy, active minutes, time walking, running and still, resting, lowest and highest heart rate, blood oxygen, and floors climbed and descended.
+- **Sleep** for each night: sleep score, Nightly Recharge status, when you fell asleep and woke up, total, deep, light, REM and awake time, heart rate and breathing rate.
+- **Export** the whole history as CSV or JSON from the share sheet. A gap in the data is an empty cell (CSV) or `null` (JSON), never a 0.
+
+### Workouts
+
+Workouts are read from the watch and stored with their laps and samples: heart rate, altitude, cadence and, when the watch recorded a route, GPS position. They can be exported as CSV or JSON.
+
+Some workout values (distance, pace, speed and cadence) are not fully decoded yet. They are marked **unconfirmed** in the app and in the export, and should not be trusted as exact.
+
+### Reading the data
+
+The LifeLog is slow to transfer, so the app reads it **in the background only**. The Health screen does not read the watch: it shows what was read last.
+
+- **When:** the DW-H5600 keeps advertising, and its switch in the watch list is **off**. The app connects, reads the LifeLog, stores it and lets the watch go.
+- **Not in your way:** the first read is immediate if no LifeLog has been stored for that watch. After that, it reads only if no watch has been connected, or has tried to connect, for the last 10 minutes. A read counts as a connection, so the next one is at least 10 minutes later, however long the watch keeps advertising.
+- **On screen:** a background read stays on the pre-connection screen and does not move the red arrow in the watch list.
+- **Switch on:** turn the switch on for normal use. If you do it while a background read is running, the read stops and the connection becomes yours.
+- **Through plugins** such as Home Assistant and Health Connect, which receive each read (see [Plugins](#plugins)).
+
+### Watch settings for the DW-H5600 family
+
+At the top of Settings:
+
+- **Watch face**, and what the top-right place shows on the custom face.
+- **Watch health settings**: length unit, heart rate measurement, bedtime and wake-up time, night window, step reminder and step goal.
+- **Activity settings**: which activities the watch shows and in what order, and the settings of each.
+- **Notifications**: sound and vibration mode, per-event switches, the sound pattern, language, and off at night.
+- **Tide**: what the watch shows, three points of your own, and a port from open data.
+
+### Privacy
+
+Health data stays on your phone. It leaves only when you export it, or when you turn on a plugin that sends it, and the plugin tells you where. The technical background of the LifeLog frames is in [docs/sleep-research.md](docs/sleep-research.md).
+
+---
+
+## Plugins
+
+Plugins connect Smart Sync to other apps and services, so the watch's data and controls can be used outside the app. The plugin system is built to keep your data under your control:
+
+- **Off until you turn them on.** Plugins are enabled through the app's plugin architecture but do nothing until you switch one on in **Settings > Plugins**.
+- **They say what they do.** Before you turn a plugin on you see what it reads (steps, heart rate, sleep, ...), what it may control on the watch, and where it sends data.
+- **The app keeps them to it.** What a plugin did not declare, it does not get.
+- **Your phone, your choice.** You can turn a plugin off at any time and delete the data it stored.
+
+### Plugins in this version
+
+The plugins are developed in [**smartsync-plugins**](https://github.com/ExcuseMi/smartsync-plugins), a separate project that also holds the plugin interface.
+
+| Plugin | What it does |
+|:---|:---|
+| [**Home Assistant**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/homeassistant) | The watch in Home Assistant through MQTT: battery, steps, heart rate, sleep and workouts as sensors; the watch face, auto light, heart rate mode, alarms and bedtime as controls; notifications to the watch; the watch button as a trigger; and history in Home Assistant's long-term statistics. The same MQTT topics work with openHAB, Node-RED and ioBroker. |
+| [**Health Connect**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/healthconnect) | Writes steps, heart rate, resting heart rate, oxygen saturation, sleep sessions and exercise sessions to Android Health Connect, so apps such as Google Fit can show them. It only writes and never reads Health Connect. |
+| [**TRMNL**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/trmnl) | Sends the watch's values to a TRMNL e-ink display through a private plugin webhook, within TRMNL's rate limits. |
+| [**Tasker**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/tasker) | Watch events and states for Tasker, MacroDroid and Automate profiles, and watch actions for their tasks. In the plugin repository; not part of this build. |
+
+### Using a plugin
+
+1. Open **Settings > Plugins**.
+2. Tap a plugin to read what it does, what it needs and what it reads, controls and sends.
+3. Switch it on. The app asks for any Android permission it needs, and the plugin may open its own settings screen.
+4. The plugin's card shows its status. Switch it off, or delete its data, from the same place.
+
+### Writing your own plugin
+
+A plugin is an Android library that implements one interface. The plugin repository has the interface, the rules and four working examples. How the app loads, limits and serves plugins is described in [**How plugins work**](docs/plugin-architecture.md).
 
 ---
 
