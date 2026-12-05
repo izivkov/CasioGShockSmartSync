@@ -198,6 +198,23 @@ Behavior notes:
 
 Still in the app: `AlwaysConnectedAllow`, `LastReadStore`, `HistoryStore`, `WorkoutStore`, `H5600ConnectionGuard`.
 
+### Step 9: capability contract and shadow registry (not yet validated)
+
+Phase 1 of the plan. No screen or call site changed: this only adds the contract, the mapping and the test that keeps the mapping equal to the checks the screens make today.
+
+Module (`h5600/`):
+
+- `H5600Feature` gained `WATCH_HEALTH_SETTINGS` (the "Watch health settings" row of Settings had no entry). `HEALTH` is documented as the Health screen's LifeLog content.
+- `H5600WatchFacts(inH5600Family, hasLifeLog)` and the pure `H5600Capabilities.isAvailable(feature, facts)`: `HEALTH` follows `hasLifeLog`, the other six entries follow `inH5600Family`.
+- `FactsFeatureRegistry` (reads the facts at every question, because the connected watch can change) and `NoH5600Features` (no entry available).
+- `H5600CapabilitiesTest`: every mapping written out, with a test that fails when a new `H5600Feature` is added without a decision.
+
+App: `watch/WatchInfoH5600Features.kt` builds the facts from `WatchInfo` (`isH5600Family(WatchInfo.name)` and `model == DW_H5600`) and exposes the registry. Nothing uses it yet. `H5600ShadowMappingTest` compares it with `isH5600Watch()`, `smartAlarmShownFor()` and the Health screen's model check for 16 watch names, no watch, and a reconnect.
+
+Finding: the library maps `GBD-H2000` to the DW-H5600 model but does not list it in the H5600 family names. So `HealthViewModel.isDwH5600()` (model) and every other entry (family) disagree for that watch: it gets the Health LifeLog branch but none of the family entries. The mapping reproduces this on purpose, and a test pins it. Decide whether it is intended before Phase 6 replaces the checks.
+
+Not done on purpose: the build-time switch for disabling the module. The app still imports H5600 types in many places, so a flag could only hide entries that nothing asks the registry about yet. It goes into Phase 6, when the call sites use the registry.
+
 ## Modified Files
 
 Source and Gradle files currently changed:
@@ -269,7 +286,7 @@ Remaining Phase 4 work, in order:
 
 1. Abstract the stores (`HistoryStore`, `WorkoutStore`, `LastReadStore`) behind interfaces that do not need `Context`, `AppLog` or `Timber`, then move them. `H5600Session.onStored` and `dayMerger` are already callbacks, so `GShockApplication` is the adapter.
 2. Decide what to do with `AlwaysConnectedAllow` (switch state shared by the watch list UI and the read): keep it in the app behind `BackgroundReadHost.switchedOn`, as now, or move it.
-3. Add the Phase 1 contracts (`H5600Support` registry and no-op fallback) and the build-time switch for disabling the module, before any UI moves.
+3. Phase 1 contracts are in (Step 9). Next: a Hilt binding for the registry, then call sites start asking it (Phase 6), with the build-time switch.
 
 Do not move UI, settings, or watch-health screens before these are done and the real-watch checks in plan section 18 pass.
 
