@@ -110,6 +110,7 @@ android {
 
 dependencies {
     implementation(libs.gshockapi)
+    implementation(project(':h5600-support'))
     // implementation project(':api')
 
     // The plugin interface (ExcuseMi/smartsync-plugins, JitPack); plugins depend on it only.

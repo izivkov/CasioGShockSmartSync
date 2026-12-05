@@ -12,7 +12,7 @@ import org.avmedia.gshockapi.IGShockAPI
 import org.avmedia.gshockapi.model.StepCounterData
 import org.avmedia.gshockGoogleSync.history.WorkoutRow
 import org.avmedia.gshockGoogleSync.history.WorkoutStore
-import org.avmedia.gshockGoogleSync.ui.health.H5600Session
+import org.avmedia.gshockGoogleSync.h5600.H5600Session
 import org.avmedia.gshockGoogleSync.ui.common.IWatchFeatureManager
 import org.avmedia.gshockapi.WatchInfo
 import org.avmedia.gshockapi.io.IO

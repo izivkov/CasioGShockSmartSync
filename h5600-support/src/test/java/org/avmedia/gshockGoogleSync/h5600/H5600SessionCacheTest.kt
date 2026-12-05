@@ -1,4 +1,4 @@
-package org.avmedia.gshockGoogleSync.ui.health
+package org.avmedia.gshockGoogleSync.h5600
 
 import CachedIO
 import java.io.File
@@ -80,13 +80,13 @@ class H5600SessionCacheTest {
     }
 
     @Test fun theScreenOpensFromTheCachedDataBeforeTheOpenGate() {
-        val vm = File("src/main/java/org/avmedia/gshockGoogleSync/ui/health/HealthViewModel.kt").readText()
+        val vm = File("../app/src/main/java/org/avmedia/gshockGoogleSync/ui/health/HealthViewModel.kt").readText()
         val opened = vm.substringAfter("private fun onOpened()").substringBefore("private fun showSessionData")
         assertTrue(opened.indexOf("H5600Session.data") in 0 until opened.indexOf("HealthOpenRead.shared.tryStart()"))
     }
 
     @Test fun thereIsNoSecondCacheForTheWatch() {
-        val session = File("src/main/java/org/avmedia/gshockGoogleSync/ui/health/H5600Session.kt").readText()
+        val session = File("src/main/java/org/avmedia/gshockGoogleSync/h5600/H5600Session.kt").readText()
         assertFalse("a clock or a stored value of its own", "currentTimeMillis" in session || "StoredValue" in session)
         assertTrue("CachedIO.put" in session && "CachedIO.getOrNull" in session)
     }

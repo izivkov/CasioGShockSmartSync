@@ -23,7 +23,7 @@ import org.avmedia.gshockGoogleSync.session.ConnectionCause
 import org.avmedia.gshockGoogleSync.session.SessionManager
 import org.avmedia.gshockGoogleSync.session.SessionPhase
 import org.avmedia.gshockGoogleSync.ui.common.IWatchFeatureManager
-import org.avmedia.gshockGoogleSync.ui.health.H5600Session
+import org.avmedia.gshockGoogleSync.h5600.H5600Session
 import org.avmedia.gshockGoogleSync.ui.time.HomeSnapshotStore
 import org.avmedia.gshockGoogleSync.ui.watchhealth.WatchSettingsAccess
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage

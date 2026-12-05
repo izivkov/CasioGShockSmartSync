@@ -1,5 +1,7 @@
 package org.avmedia.gshockGoogleSync.ui.health
 
+import org.avmedia.gshockGoogleSync.h5600.H5600Session
+
 /**
  * Opening the Health screen starts one read of the watch by itself (no Update button): not when one is running, and
  * not again within [MIN_GAP_MS] of the last one started on open. Process-wide ([shared]), so a screen recreated by

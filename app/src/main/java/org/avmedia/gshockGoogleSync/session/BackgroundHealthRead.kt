@@ -17,7 +17,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.log.AppLog
 import org.avmedia.gshockGoogleSync.log.LogSource
-import org.avmedia.gshockGoogleSync.ui.health.H5600Session
+import org.avmedia.gshockGoogleSync.h5600.H5600Session
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
 import timber.log.Timber
 

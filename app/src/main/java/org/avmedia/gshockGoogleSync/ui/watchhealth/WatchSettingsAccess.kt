@@ -2,7 +2,7 @@ package org.avmedia.gshockGoogleSync.ui.watchhealth
 
 import javax.inject.Inject
 import javax.inject.Singleton
-import org.avmedia.gshockGoogleSync.ui.health.H5600Session
+import org.avmedia.gshockGoogleSync.h5600.H5600Session
 import org.avmedia.gshockGoogleSync.watchvalues.RawSettings
 import org.avmedia.gshockGoogleSync.watchvalues.WatchDecoders
 import org.avmedia.gshockapi.WatchInfo

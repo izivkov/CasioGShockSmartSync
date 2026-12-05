@@ -1,4 +1,4 @@
-package org.avmedia.gshockGoogleSync.ui.health
+package org.avmedia.gshockGoogleSync.h5600
 
 import CachedIO
 import org.avmedia.gshockapi.model.StepCounterData

@@ -1,5 +1,7 @@
 package org.avmedia.gshockGoogleSync.ui.health
 
+import org.avmedia.gshockGoogleSync.h5600.H5600Session
+
 import org.avmedia.gshockGoogleSync.log.AppLog
 import org.avmedia.gshockGoogleSync.log.LogSource
 import android.content.Context
