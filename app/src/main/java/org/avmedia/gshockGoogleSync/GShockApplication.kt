@@ -79,6 +79,8 @@ class GShockApplication : Application() {
             { org.avmedia.gshockGoogleSync.history.HistoryStore.record(applicationContext, it) }
         org.avmedia.gshockGoogleSync.h5600.H5600Session.dayMerger =
             { org.avmedia.gshockGoogleSync.history.HistoryStore.mergeDay(applicationContext, it) }
+        // A LifeLog transfer of an earlier connection must not store or release anything in a later one.
+        org.avmedia.gshockGoogleSync.session.H5600ConnectionGuard.install(CoroutineScope(Dispatchers.Default), sessionManager)
         ActivityProvider.initialize(this)
         // The plugins (Home Assistant, ...) start before the session wiring, so they hear the first connection.
         pluginHub.start()

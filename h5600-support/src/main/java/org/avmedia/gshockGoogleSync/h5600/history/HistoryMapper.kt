@@ -1,9 +1,8 @@
-package org.avmedia.gshockGoogleSync.history
+package org.avmedia.gshockGoogleSync.h5600.history
 
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import org.avmedia.gshockGoogleSync.ui.health.resolveDistanceKm
 import org.avmedia.gshockapi.model.SleepNight
 import org.avmedia.gshockapi.model.StepCounterData
 

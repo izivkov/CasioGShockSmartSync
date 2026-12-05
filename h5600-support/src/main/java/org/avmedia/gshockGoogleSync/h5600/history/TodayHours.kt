@@ -1,4 +1,4 @@
-package org.avmedia.gshockGoogleSync.history
+package org.avmedia.gshockGoogleSync.h5600.history
 
 import java.time.LocalDate
 import java.time.LocalDateTime

@@ -7,6 +7,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryBatch
+import org.avmedia.gshockGoogleSync.h5600.history.HrSlotRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutMapper
 
 /** A version 1 file (days, hours, nights only) opens as version 3 with its rows kept and the workout and heart rate tables added. */
 @RunWith(RobolectricTestRunner::class)

@@ -1,7 +1,7 @@
 package org.avmedia.gshockGoogleSync.watchvalues
 
 import java.time.format.DateTimeFormatter
-import org.avmedia.gshockGoogleSync.history.DayHeartRate
+import org.avmedia.gshockGoogleSync.h5600.history.DayHeartRate
 import org.avmedia.gshockapi.model.StepCounterData
 
 /**

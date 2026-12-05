@@ -1,4 +1,4 @@
-package org.avmedia.gshockGoogleSync.session
+package org.avmedia.gshockGoogleSync.h5600.session
 
 /** Where the time of the last watch connection is kept, so that the quiet period survives the app process. */
 interface ActivityStore {

@@ -27,6 +27,8 @@ android {
 dependencies {
     implementation(libs.gshockapi)
     implementation(libs.kotlinx.coroutines.core)
+    // Annotations only (@Entity, @PrimaryKey) for the row classes; Room itself stays in the app.
+    implementation(libs.room.common)
 
     implementation(libs.androidx.core.ktx)
     implementation(platform(libs.androidx.compose.bom))

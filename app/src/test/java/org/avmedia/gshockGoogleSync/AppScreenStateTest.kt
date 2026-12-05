@@ -5,7 +5,7 @@ import org.avmedia.gshockGoogleSync.session.EntryReason
 import org.avmedia.gshockGoogleSync.session.BackgroundConnection
 import org.avmedia.gshockGoogleSync.session.SessionPhase
 import org.avmedia.gshockGoogleSync.session.SessionState
-import org.avmedia.gshockGoogleSync.ui.health.resolveDistanceKm
+import org.avmedia.gshockGoogleSync.h5600.history.resolveDistanceKm
 import org.avmedia.gshockapi.model.StepCounterData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

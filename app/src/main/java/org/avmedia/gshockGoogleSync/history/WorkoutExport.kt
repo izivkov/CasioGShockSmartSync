@@ -2,6 +2,9 @@ package org.avmedia.gshockGoogleSync.history
 
 import com.google.gson.GsonBuilder
 import org.avmedia.gshockapi.model.WorkoutUnits
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutLapRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutSampleRow
 
 /** Workouts as text for the share sheet. Gaps are empty cells in the CSV and null in the JSON, never 0. */
 object WorkoutExport {

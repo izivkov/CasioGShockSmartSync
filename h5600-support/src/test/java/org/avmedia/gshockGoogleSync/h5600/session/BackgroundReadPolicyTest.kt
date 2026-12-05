@@ -1,4 +1,4 @@
-package org.avmedia.gshockGoogleSync.session
+package org.avmedia.gshockGoogleSync.h5600.session
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

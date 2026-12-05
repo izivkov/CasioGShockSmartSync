@@ -18,6 +18,8 @@ import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.log.AppLog
 import org.avmedia.gshockGoogleSync.log.LogSource
 import org.avmedia.gshockGoogleSync.h5600.H5600Session
+import org.avmedia.gshockGoogleSync.h5600.session.ActivityStore
+import org.avmedia.gshockGoogleSync.h5600.session.BackgroundReadPolicy
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
 import timber.log.Timber
 
@@ -95,20 +97,20 @@ class BackgroundHealthRead @Inject constructor(
     }
 
     private suspend fun readLifeLog() {
-        // One transfer at a time, shared with the plugins' reads.
-        if (!H5600Session.inFlight.compareAndSet(false, true)) return
+        // One transfer at a time, shared with the plugins' reads. It belongs to this connection: if the link drops meanwhile,
+        // its result is dropped and it does not release the flag of a later connection's transfer.
+        val transfer = H5600Session.begin() ?: return
         try {
             val data = withTimeoutOrNull(READ_TIMEOUT_MS) { repository.getStepCount() }
             when {
                 data == null -> AppLog.failure(LogSource.Health, "Background read: the LifeLog did not arrive in time")
                 data.h5600 == null -> AppLog.failure(LogSource.Health, "Background read: the answer had no LifeLog")
-                else -> {
-                    H5600Session.store(data)
-                    AppLog.log(LogSource.Health, "Background read: LifeLog stored (steps=${data.currentDaySteps})")
-                }
+                H5600Session.store(data, transfer) == null ->
+                    AppLog.failure(LogSource.Health, "Background read: the connection ended, the LifeLog was dropped")
+                else -> AppLog.log(LogSource.Health, "Background read: LifeLog stored (steps=${data.currentDaySteps})")
             }
         } finally {
-            H5600Session.inFlight.set(false)
+            H5600Session.end(transfer)
         }
     }
 

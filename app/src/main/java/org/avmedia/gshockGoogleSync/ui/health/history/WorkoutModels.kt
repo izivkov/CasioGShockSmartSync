@@ -4,9 +4,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import org.avmedia.gshockGoogleSync.history.WorkoutLapRow
-import org.avmedia.gshockGoogleSync.history.WorkoutRow
-import org.avmedia.gshockGoogleSync.history.WorkoutSampleRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutLapRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutSampleRow
 
 /** One opened workout with its laps and samples. */
 data class WorkoutDetail(val workout: WorkoutRow, val laps: List<WorkoutLapRow>, val samples: List<WorkoutSampleRow>)

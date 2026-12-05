@@ -16,6 +16,39 @@ object H5600Session {
     /** One LifeLog transfer at a time, shared by the Health screen and the plugins' reads. */
     val inFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** Guards [inFlight] and [generation], and the cache write of a guarded [store]. */
+    private val lock = Any()
+
+    /** Counts the connections that ended; a [Transfer] belongs to the count at which it began. */
+    private var generation = 0L
+
+    /** One LifeLog transfer. It belongs to the connection that was current when [begin] returned it. */
+    class Transfer internal constructor(internal val generation: Long)
+
+    /** Starts the transfer of the current connection, or returns null when one is already running. */
+    fun begin(): Transfer? = synchronized(lock) {
+        if (inFlight.compareAndSet(false, true)) Transfer(generation) else null
+    }
+
+    /** The transfer is over. Does nothing when its connection has ended: the flag then belongs to a later transfer. */
+    fun end(transfer: Transfer) {
+        synchronized(lock) {
+            if (transfer.generation == generation) inFlight.set(false)
+        }
+    }
+
+    /**
+     * The connection ended or was replaced (a link drop, a new session). Transfers begun before this neither store nor release
+     * [inFlight] any more, so a new connection can start its own at once. The cache is not touched: it lasts until the library
+     * clears it when the next connection is set up.
+     */
+    fun connectionEnded() {
+        synchronized(lock) {
+            generation++
+            inFlight.set(false)
+        }
+    }
+
     /** Called with the stored transfer after its history has been recorded. */
     @Volatile
     var onDownloaded: ((StepCounterData) -> Unit)? = null
@@ -25,7 +58,7 @@ object H5600Session {
     var onStored: (suspend (StepCounterData) -> Unit)? = null
 
     /**
-     * Lays a new transfer over the stored day (set by the app: [org.avmedia.gshockGoogleSync.history.TodayHours] with the
+     * Lays a new transfer over the stored day (set by the app: [org.avmedia.gshockGoogleSync.h5600.history.TodayHours] with the
      * stored hours). Runs off the main thread in [store]; a failure keeps the transfer as it came.
      */
     @Volatile
@@ -35,16 +68,26 @@ object H5600Session {
     val data: StepCounterData?
         get() = CachedIO.getOrNull(KEY)
 
-    /** Stores a new transfer merged with the stored day, so the screen and Home Assistant get one full day. */
-    suspend fun store(fresh: StepCounterData): StepCounterData {
+    /**
+     * Stores a new transfer merged with the stored day, so the screen and Home Assistant get one full day. With a [transfer],
+     * a result of a connection that has ended is dropped (null is returned): no cache write, no history record, no plugin push.
+     */
+    suspend fun store(fresh: StepCounterData, transfer: Transfer? = null): StepCounterData? {
+        if (transfer != null && !isCurrent(transfer)) return null
         val merged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { dayMerger(fresh) }.getOrDefault(fresh)
         }
-        CachedIO.put(KEY, merged)
+        // The connection may have ended during the merge: check again where the cache is written.
+        synchronized(lock) {
+            if (transfer != null && transfer.generation != generation) return null
+            CachedIO.put(KEY, merged)
+        }
         onStored?.invoke(merged)
         onDownloaded?.invoke(merged)
         return merged
     }
+
+    private fun isCurrent(transfer: Transfer): Boolean = synchronized(lock) { transfer.generation == generation }
 
     fun clear() {
         CachedIO.remove(KEY)

@@ -3,11 +3,11 @@ package org.avmedia.gshockGoogleSync.plugins
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import org.avmedia.gshockGoogleSync.history.DayRow
-import org.avmedia.gshockGoogleSync.history.HourRow
-import org.avmedia.gshockGoogleSync.history.HrSlotRow
-import org.avmedia.gshockGoogleSync.history.NightRow
-import org.avmedia.gshockGoogleSync.history.WorkoutRow
+import org.avmedia.gshockGoogleSync.h5600.history.DayRow
+import org.avmedia.gshockGoogleSync.h5600.history.HourRow
+import org.avmedia.gshockGoogleSync.h5600.history.HrSlotRow
+import org.avmedia.gshockGoogleSync.h5600.history.NightRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow
 import org.avmedia.smartsync.plugin.api.DataKind
 import org.avmedia.smartsync.plugin.api.DayRecord
 import org.avmedia.smartsync.plugin.api.HeartRateSample

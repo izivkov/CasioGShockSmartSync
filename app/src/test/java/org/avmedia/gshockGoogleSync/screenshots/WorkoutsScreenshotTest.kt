@@ -8,9 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.time.ZoneOffset
-import org.avmedia.gshockGoogleSync.history.WorkoutMapper
-import org.avmedia.gshockGoogleSync.history.WorkoutRow
-import org.avmedia.gshockGoogleSync.history.WorkoutSampleRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutMapper
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutSampleRow
 import org.avmedia.gshockGoogleSync.history.WorkoutTestData
 import org.avmedia.gshockGoogleSync.ui.health.history.WorkoutDetail
 import org.avmedia.gshockGoogleSync.ui.health.history.WorkoutEvents

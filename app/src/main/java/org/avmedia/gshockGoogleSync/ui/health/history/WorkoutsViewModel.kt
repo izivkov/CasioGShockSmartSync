@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.avmedia.gshockGoogleSync.history.HistoryDb
-import org.avmedia.gshockGoogleSync.history.WorkoutRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow
 
 @HiltViewModel
 class WorkoutsViewModel @Inject constructor(

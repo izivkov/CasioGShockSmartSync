@@ -1,4 +1,4 @@
-package org.avmedia.gshockGoogleSync.history
+package org.avmedia.gshockGoogleSync.h5600.history
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -93,3 +93,11 @@ data class NightRow(
 
 private fun big(a: Int?, b: Int?): Int? = if (a == null) b else if (b == null) a else maxOf(a, b)
 private fun small(a: Int?, b: Int?): Int? = if (a == null) b else if (b == null) a else minOf(a, b)
+
+/** What one decoded transfer adds to the history. */
+data class HistoryBatch(
+    val days: List<DayRow>,
+    val hours: List<HourRow>,
+    val nights: List<NightRow>,
+    val hrSlots: List<HrSlotRow> = emptyList(),
+)

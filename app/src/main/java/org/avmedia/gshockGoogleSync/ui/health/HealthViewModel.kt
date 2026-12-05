@@ -31,6 +31,7 @@ import javax.inject.Inject
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import org.avmedia.gshockGoogleSync.h5600.history.resolveDistanceKm
 
 enum class StepDataOption {
     TODAY, HOURLY, DAILY
@@ -48,21 +49,6 @@ private val H5600_AVERAGE_PROFILE = ExerciseProfile(stepGoal = 8000, height = 17
 // The exercise profile is read after the steps, and must not hold up the screen.
 private val PROFILE_READ_TIMEOUT = 10.seconds
 private val IMPERIAL_COUNTRIES = setOf("US", "CA")
-
-internal fun resolveDistanceKm(stepData: StepCounterData, strideMeters: Float = 0.73f): Float {
-    val steps = stepData.currentDaySteps ?: 0
-    val rawDistanceMeters = stepData.distanceMeters
-
-    if (rawDistanceMeters != null && rawDistanceMeters > 0) {
-        val minReasonableMeters = (steps * 0.4f).toInt()
-        val maxReasonableMeters = (steps * 0.85f).toInt()
-        if (rawDistanceMeters in minReasonableMeters..maxReasonableMeters) {
-            return rawDistanceMeters.toFloat() / 1000f
-        }
-    }
-
-    return (steps * strideMeters) / 1000f
-}
 
 internal fun hasNoStepData(stepData: StepCounterData): Boolean =
     stepData.currentDaySteps == null &&
@@ -167,7 +153,7 @@ class HealthViewModel @Inject constructor(
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val stored = runCatching {
                 val dao = org.avmedia.gshockGoogleSync.history.HistoryDb.get(appContext).dao()
-                org.avmedia.gshockGoogleSync.history.StoredHealth.stepData(dao.allDays(), org.avmedia.gshockGoogleSync.history.LastReadStore.load(appContext), hrOfDay = { dao.hrSlotsOf(it) }) { dao.hoursOf(it) }
+                org.avmedia.gshockGoogleSync.h5600.history.StoredHealth.stepData(dao.allDays(), org.avmedia.gshockGoogleSync.history.LastReadStore.load(appContext), hrOfDay = { dao.hrSlotsOf(it) }) { dao.hoursOf(it) }
             }.onFailure { Timber.w(it, "Health: reading the stored history failed"); AppLog.failure(LogSource.Health, "Reading the stored history failed", it) }.getOrNull() ?: return@launch
             _state.update { current ->
                 if (current.stepCounterData.h5600 != null) current

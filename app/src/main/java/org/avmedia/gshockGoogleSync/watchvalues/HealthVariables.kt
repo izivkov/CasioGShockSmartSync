@@ -2,7 +2,7 @@ package org.avmedia.gshockGoogleSync.watchvalues
 
 import org.avmedia.gshockGoogleSync.h5600.H5600Session
 
-import org.avmedia.gshockGoogleSync.ui.health.resolveDistanceKm
+import org.avmedia.gshockGoogleSync.h5600.history.resolveDistanceKm
 import org.avmedia.gshockapi.model.ActivitySeconds
 import org.avmedia.gshockapi.model.H5600HealthData
 import org.avmedia.gshockapi.model.HeartRateSamples

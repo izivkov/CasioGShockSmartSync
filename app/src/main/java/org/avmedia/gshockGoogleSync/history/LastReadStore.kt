@@ -6,6 +6,7 @@ import org.avmedia.gshockGoogleSync.watch.AppStores
 import org.avmedia.gshockGoogleSync.watch.CurrentWatch
 import org.avmedia.gshockapi.model.StepCounterData
 import timber.log.Timber
+import org.avmedia.gshockGoogleSync.h5600.history.StoredHealth
 
 /**
  * The time and step goal of the last stored LifeLog read of each watch, for the stored day shown before a new read.

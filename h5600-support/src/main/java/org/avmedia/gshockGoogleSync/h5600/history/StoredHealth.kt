@@ -1,4 +1,4 @@
-package org.avmedia.gshockGoogleSync.history
+package org.avmedia.gshockGoogleSync.h5600.history
 
 import org.avmedia.gshockapi.model.ActivitySeconds
 import org.avmedia.gshockapi.model.H5600HealthData

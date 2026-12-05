@@ -11,7 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import java.time.ZoneOffset
-import org.avmedia.gshockGoogleSync.history.WorkoutMapper
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutMapper
 import org.avmedia.gshockGoogleSync.history.WorkoutTestData
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -27,7 +27,7 @@ class LastWorkoutCardTest {
 
     private val stored = listOf(WorkoutMapper.map(WorkoutTestData.session(), 1L).workout)
 
-    private fun showWith(workouts: List<org.avmedia.gshockGoogleSync.history.WorkoutRow>) = rule.setContent {
+    private fun showWith(workouts: List<org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow>) = rule.setContent {
         var ui by remember { mutableStateOf(WorkoutsUi(workouts = workouts, zone = ZoneOffset.UTC)) }
         WorkoutsContent(ui, WorkoutEvents(onOpenList = { open -> ui = ui.copy(listOpen = open) }))
     }

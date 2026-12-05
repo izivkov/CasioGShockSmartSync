@@ -2,7 +2,7 @@
 
 **Branch:** `h5600-module`  
 **Baseline:** `main` at `0067f2be` (`Refactoring start`)  
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-05 (Step 5 added, not yet compiled)
 
 This report is a handoff for developers and AI coding agents. Read it before continuing extraction work.
 
@@ -10,7 +10,7 @@ This report is a handoff for developers and AI coding agents. Read it before con
 
 The work is in progress. The Android library module shell and the first real feature extraction are in place.
 
-No implementation commit has been created by this work. The branch is not clean: Gradle and source files remain modified or untracked.
+Steps 1 to 4 are committed as `WIP` commits on this branch (`10de31b`, `c58cd1c`). `c58cd1c` made `H5600Session` public: it was `internal`, which the app module cannot see. Step 5 is a working-tree change that has not been compiled or tested.
 
 ```text
 h5600-support/                  new Android library module
@@ -128,6 +128,56 @@ Result: no matches.
 
 VS Code static diagnostics report no errors in the moved session or rewritten app consumers.
 
+### Step 5: history rows, mappers and pure helpers (not yet validated)
+
+Moved from `app/.../history/` to `h5600-support/.../h5600/history/` (package `org.avmedia.gshockGoogleSync.h5600.history`):
+
+- `HistoryRows.kt` (`DayRow`, `HourRow`, `HrSlotRow`, `NightRow`) and `WorkoutRows.kt` (`WorkoutRow`, `WorkoutLapRow`, `WorkoutSampleRow`, `WorkoutBatch`). The Room annotations stay, so table and column names are unchanged and no storage migration is needed.
+- `DayHeartRate`, `TodayHours`, `StoredHealth`, `SleepTimeline`, `HistorySeries`, `HistoryMapper`, `WorkoutMapper`.
+- New `StepDistance.kt`: `resolveDistanceKm`, previously `internal` in `ui/health/HealthViewModel.kt`. `HistoryMapper` needed it, and a module cannot depend on the app. It is now public in the module.
+
+Why this set: the slice listed under "Next Extraction Slice" below was not closed under its imports. The mappers and stores use the Room row classes, so the rows have to move with them.
+
+Gradle: `room-common` (annotations only) added to `gradle/libs.versions.toml` and to `h5600-support/build.gradle`. Room runtime, compiler and `HistoryDb` stay in the app; `HistoryDb` references the moved entities.
+
+Kept in the app: `HistoryDb`, `HistoryStore`, `WorkoutStore`, `LastReadStore`, `HistoryExport`, `WorkoutExport` (Context, Timber, AppLog and Gson dependencies).
+
+Tests stay in the app for now. `HistoryTestData` and `WorkoutTestData` are `internal` and used by about 15 app tests, so moving the tests needs a shared-fixtures setup first.
+
+Static checks done (no build available): no old-package references to the moved symbols remain in code or KDoc, every consumer imports the new package, and the moved files import nothing from app packages.
+
+Still required: `:app:compileGithubDebugKotlin`, `:app:testGithubDebugUnitTest` (the Room DB tests `HistoryDbTest`, `HistoryMigrationTest` and `WorkoutDbTest` are the ones to watch) and `./gradlew :h5600-support:assembleDebug`.
+
+### Step 6: background-read policy (not yet validated)
+
+Moved `BackgroundReadPolicy` and the `ActivityStore` interface from `app/.../session/` to `h5600-support/.../h5600/session/` (package `org.avmedia.gshockGoogleSync.h5600.session`), and `BackgroundReadPolicyTest` with them. Both depend only on `System` and JUnit, so the test now runs in the module.
+
+`BackgroundHealthRead` stays in the app and imports the policy. It cannot move yet: it uses Hilt, `GShockRepository`, `SessionManager`, `LocalDataStorage`, `AlwaysConnectedAllow` and `LastReadStore`. Moving it needs the `H5600SessionGateway` interface and connection-ID guard from Phase 4 of the plan.
+
+Several app tests read app source files as text (for example `OneLifeLogReaderTest`, `NoScreenStartTest`, `HaAppWiringTest`). None of them name a file moved in Steps 4 to 6, but they only scan the app module, so a future move of code they guard would silently reduce their coverage. Check each one before moving the code it guards.
+
+### Step 7: connection guard for LifeLog transfers (not yet validated)
+
+Problem: `BackgroundHealthRead` took the shared `H5600Session.inFlight` flag with `compareAndSet` and released it in `finally`. If the link dropped during the up-to-3-minute read and a new connection started its own transfer, the old transfer's `finally` cleared the new transfer's flag, and its late result could be stored into the new connection's cache and pushed to history and plugins.
+
+Change, in `H5600Session` (module):
+
+- `begin()` returns a `Transfer` token (or null when one runs). The token carries the connection generation.
+- `end(transfer)` releases `inFlight` only if the token's generation is still current.
+- `connectionEnded()` bumps the generation and clears `inFlight`, so a new connection can start its transfer at once. It does not clear the cache: the library still clears it when the next connection is set up, and the Health screen keeps showing the last data after a disconnect.
+- `store(fresh, transfer)` returns null and writes nothing (no cache, no history record, no plugin push) when the token's connection has ended. The check runs before the merge and again where the cache is written, because the day merge runs off the main thread. `store(fresh)` without a token behaves as before.
+
+Wiring, in the app:
+
+- New `session/H5600ConnectionGuard.kt` calls `H5600Session.connectionEnded()` when the current session changes or closes. `GShockApplication` installs it next to the other `H5600Session` callbacks.
+- `BackgroundHealthRead.readLifeLog()` uses `begin()`, `store(data, transfer)` and `end(transfer)`.
+
+Tests: new `H5600SessionGuardTest` in the module (7 tests: one transfer at a time, current transfer stores, ended connection stores nothing, stale transfer does not replace newer data, late `end` does not release the new transfer, connection ending during the merge, unguarded store). The existing `H5600SessionCacheTest` is unchanged, including its check that `H5600Session.kt` has no clock or second cache.
+
+Decision made: a result of an ended connection is dropped, not recorded in history. The plan says "cancel or quarantine"; dropping is the simpler of the two. Say so if you want stale results kept for history.
+
+Not covered by tests: `H5600ConnectionGuard` itself (it needs a `SessionManager`), and the real-watch cases in plan section 18 (link drop during a transfer, reconnect, repeated reads).
+
 ## Modified Files
 
 Source and Gradle files currently changed:
@@ -195,23 +245,13 @@ First agent action:
 
 ## Next Extraction Slice
 
-After the app compile gate passes, extract H5600 pure data/history code before UI code:
+Remaining Phase 4 work, in order:
 
-- `history/HistoryMapper.kt`
-- `history/StoredHealth.kt`
-- `history/TodayHours.kt`
-- `history/DayHeartRate.kt`
-- `history/WorkoutMapper.kt`
-- `history/WorkoutStore.kt`
+1. Add `H5600SessionGateway` (plan section 10). The connection guard is done (Step 7); the gateway interface is what `BackgroundHealthRead` needs in order to move.
+2. Make `BackgroundHealthRead` depend on a small interface for `SessionManager`, `AlwaysConnectedAllow` and the stores, then move it.
+3. Abstract the stores (`HistoryStore`, `WorkoutStore`, `LastReadStore`) behind interfaces that do not need `Context`, `AppLog` or `Timber`, then move them.
 
-Keep in the app or shared package until they have module-safe dependencies:
-
-- `GShockAPI` DTO types and codecs.
-- Android application `Context`.
-- Room/DataStore implementations.
-- Existing plugin and session callbacks.
-
-Do not move UI, settings, or watch-health screens in the next commit.
+Do not move UI, settings, or watch-health screens before these are done and the real-watch checks in plan section 18 pass.
 
 ## Rollback
 

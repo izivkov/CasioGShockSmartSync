@@ -2,7 +2,7 @@ package org.avmedia.gshockGoogleSync.watchvalues
 
 import java.time.Instant
 import java.time.ZoneOffset
-import org.avmedia.gshockGoogleSync.history.WorkoutRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow
 import org.avmedia.gshockapi.model.WorkoutUnits
 
 /** The `workout.*` variables: the newest workout stored from a DW-H5600 (null while none is stored). */

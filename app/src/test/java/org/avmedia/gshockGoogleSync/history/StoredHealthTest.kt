@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.avmedia.gshockGoogleSync.h5600.history.DayRow
+import org.avmedia.gshockGoogleSync.h5600.history.HourRow
+import org.avmedia.gshockGoogleSync.h5600.history.StoredHealth
 
 class StoredHealthTest {
     @Test

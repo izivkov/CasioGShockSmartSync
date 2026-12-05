@@ -1,8 +1,8 @@
 package org.avmedia.gshockGoogleSync.ui.health.history
 
-import org.avmedia.gshockGoogleSync.history.WorkoutMapper
-import org.avmedia.gshockGoogleSync.history.WorkoutRow
-import org.avmedia.gshockGoogleSync.history.WorkoutSampleRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutMapper
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutSampleRow
 import org.avmedia.gshockGoogleSync.history.WorkoutTestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

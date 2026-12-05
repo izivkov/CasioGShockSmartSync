@@ -3,6 +3,8 @@ package org.avmedia.gshockGoogleSync.history
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.avmedia.gshockGoogleSync.h5600.history.SleepTimeline
+import org.avmedia.gshockGoogleSync.h5600.history.StageSegment
 
 class SleepTimelineTest {
     private val lines = "2026-11-20T00:10:00,light\n2026-11-20T01:00:00,deep\n2026-11-20T03:00:00,rem"

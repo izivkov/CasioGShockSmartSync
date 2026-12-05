@@ -2,9 +2,9 @@ package org.avmedia.gshockGoogleSync.ui.health.history
 
 import java.time.LocalDate
 import java.time.YearMonth
-import org.avmedia.gshockGoogleSync.history.DayRow
-import org.avmedia.gshockGoogleSync.history.HourRow
-import org.avmedia.gshockGoogleSync.history.NightRow
+import org.avmedia.gshockGoogleSync.h5600.history.DayRow
+import org.avmedia.gshockGoogleSync.h5600.history.HourRow
+import org.avmedia.gshockGoogleSync.h5600.history.NightRow
 
 enum class HistoryRange(val days: Int, val label: String) { WEEK(7, "Week"), MONTH(30, "Month") }
 

@@ -6,6 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.avmedia.gshockGoogleSync.h5600.history.DayRow
+import org.avmedia.gshockGoogleSync.h5600.history.HistorySeries
+import org.avmedia.gshockGoogleSync.h5600.history.NightRow
 
 class HistorySeriesTest {
     @Test fun missingDaysAndEmptyColumnsAreNullNotZero() {

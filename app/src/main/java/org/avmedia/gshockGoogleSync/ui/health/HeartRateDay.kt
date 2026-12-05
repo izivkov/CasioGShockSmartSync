@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.sp
 import java.time.format.DateTimeFormatter
-import org.avmedia.gshockGoogleSync.history.DayHeartRate
+import org.avmedia.gshockGoogleSync.h5600.history.DayHeartRate
 import org.avmedia.gshockGoogleSync.ui.health.history.ChartAxes
 import org.avmedia.gshockGoogleSync.ui.health.history.ChartKind
 import org.avmedia.gshockGoogleSync.ui.health.history.ChartLabels

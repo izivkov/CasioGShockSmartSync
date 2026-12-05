@@ -1,6 +1,9 @@
 package org.avmedia.gshockGoogleSync.history
 
 import com.google.gson.GsonBuilder
+import org.avmedia.gshockGoogleSync.h5600.history.DayRow
+import org.avmedia.gshockGoogleSync.h5600.history.HourRow
+import org.avmedia.gshockGoogleSync.h5600.history.NightRow
 
 /** The whole history as text for the share sheet. Gaps are empty cells in the CSV and null in the JSON, never 0. */
 object HistoryExport {

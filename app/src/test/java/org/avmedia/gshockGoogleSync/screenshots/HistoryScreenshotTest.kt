@@ -8,9 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import java.time.LocalDate
-import org.avmedia.gshockGoogleSync.history.DayRow
-import org.avmedia.gshockGoogleSync.history.HourRow
-import org.avmedia.gshockGoogleSync.history.NightRow
+import org.avmedia.gshockGoogleSync.h5600.history.DayRow
+import org.avmedia.gshockGoogleSync.h5600.history.HourRow
+import org.avmedia.gshockGoogleSync.h5600.history.NightRow
 import org.avmedia.gshockGoogleSync.ui.health.history.HistoryContent
 import org.avmedia.gshockGoogleSync.ui.health.history.HistoryEvents
 import org.avmedia.gshockGoogleSync.ui.health.history.HistoryRange

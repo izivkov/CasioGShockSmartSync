@@ -12,9 +12,15 @@ import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
-
-/** What one decoded transfer adds to the history. */
-class HistoryBatch(val days: List<DayRow>, val hours: List<HourRow>, val nights: List<NightRow>, val hrSlots: List<HrSlotRow> = emptyList())
+import org.avmedia.gshockGoogleSync.h5600.history.DayRow
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryBatch
+import org.avmedia.gshockGoogleSync.h5600.history.HourRow
+import org.avmedia.gshockGoogleSync.h5600.history.HrSlotRow
+import org.avmedia.gshockGoogleSync.h5600.history.NightRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutBatch
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutLapRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutSampleRow
 
 @Dao
 abstract class HistoryDao {

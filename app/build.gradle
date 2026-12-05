@@ -100,7 +100,10 @@ android {
             // Robolectric (the screenshot tests) needs the merged resources and assets.
             includeAndroidResources = true
             // A failing test prints its assertion message in the CI log (the reports are not uploaded).
-            all { testLogging { exceptionFormat = 'full'; events 'failed' } }
+            all {
+                testLogging { exceptionFormat = 'full'; events 'failed' }
+                systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+            }
         }
     }
     lint {
@@ -133,6 +136,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
     testImplementation(libs.robolectric)
+    testImplementation(libs.robolectric.nativeruntime)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.compose.ui.test.junit4)

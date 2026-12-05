@@ -8,6 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.avmedia.gshockapi.model.StepCounterData
 import timber.log.Timber
+import org.avmedia.gshockGoogleSync.h5600.history.DayHeartRate
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryMapper
+import org.avmedia.gshockGoogleSync.h5600.history.TodayHours
 
 /** Keeps the history of the decoded transfers in [HistoryDb]. A failure is logged, never thrown into the watch session. */
 object HistoryStore {

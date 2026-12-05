@@ -32,10 +32,10 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
-import org.avmedia.gshockGoogleSync.history.DayRow
-import org.avmedia.gshockGoogleSync.history.HistorySeries
-import org.avmedia.gshockGoogleSync.history.NightRow
-import org.avmedia.gshockGoogleSync.history.SleepTimeline
+import org.avmedia.gshockGoogleSync.h5600.history.DayRow
+import org.avmedia.gshockGoogleSync.h5600.history.HistorySeries
+import org.avmedia.gshockGoogleSync.h5600.history.NightRow
+import org.avmedia.gshockGoogleSync.h5600.history.SleepTimeline
 import org.avmedia.gshockGoogleSync.ui.common.AppButton
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 

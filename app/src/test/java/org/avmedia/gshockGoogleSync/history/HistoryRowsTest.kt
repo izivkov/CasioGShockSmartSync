@@ -3,6 +3,9 @@ package org.avmedia.gshockGoogleSync.history
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.avmedia.gshockGoogleSync.h5600.history.DayRow
+import org.avmedia.gshockGoogleSync.h5600.history.HourRow
+import org.avmedia.gshockGoogleSync.h5600.history.NightRow
 
 class HistoryRowsTest {
     @Test fun aLaterSmallerCounterDoesNotLowerTheDay() {
