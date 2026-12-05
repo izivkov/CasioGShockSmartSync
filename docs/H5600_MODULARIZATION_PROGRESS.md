@@ -178,6 +178,26 @@ Decision made: a result of an ended connection is dropped, not recorded in histo
 
 Not covered by tests: `H5600ConnectionGuard` itself (it needs a `SessionManager`), and the real-watch cases in plan section 18 (link drop during a transfer, reconnect, repeated reads).
 
+### Step 8: background read moves behind a host interface (not yet validated)
+
+The read orchestration moved to the module as plain Kotlin; the app keeps only the Hilt adapter.
+
+Module (`h5600/session/`):
+
+- `BackgroundReadHost`: what the read needs from the app: `sessionActive`, `switchedOn` (flow of addresses), `awaitReady`, `readLifeLog`, `handOverToUser`, `disconnect`, `hasStoredRead`, `firstAttemptMade` / `markFirstAttempt`, `isSwitchOn`, `info`, `failure`. No Android, Hilt, `SessionManager`, `GShockRepository` or `AppLog` in it.
+- `H5600BackgroundRead`: `mayStart`, `noteAttempt`, `noteActivity`, `readAndDisconnect`, with the same logic as before (ready timeout 30 s, read timeout 3 min, `untilAllowed` handover, transfer token from Step 7). It owns a `BackgroundReadPolicy`.
+
+App: `BackgroundHealthRead` keeps its public API (`mayStart(address, name)`, `noteAttempt`, `readAndDisconnect`) and its Hilt wiring, so `CompanionDeviceCoordinator` is unchanged. It implements `BackgroundReadHost` with the session manager, the repository, `AlwaysConnectedAllow`, `LastReadStore` and `LocalDataStorage`, and decides `isH5600Family` with `WatchInfo` before calling the module. `repository.getStepCount()` stays in `BackgroundHealthRead.kt`, which `OneLifeLogReaderTest` allows.
+
+Tests: `H5600BackgroundReadTest` (module, 14 tests, fake host, virtual time): read stored and watch released; not ready in time; read timeout; answer without a LifeLog; failing read; connection ending during the read; handover when the switch turns on (address compared ignoring case); a switch of another watch is ignored; cancellation propagates and the watch is still released; no second transfer while one runs; first read at once; first attempt not repeated; quiet period; all `mayStart` refusals.
+
+Behavior notes:
+
+- The handover line is now written with `AppLog.log` as well; it used `Timber.i` only.
+- A second concurrent read still ends with a disconnect (unchanged): `readLifeLog` returns when `begin()` is null and `readAndDisconnect` then disconnects. This looks wrong when a transfer of another reader is running. It is kept as is and pinned only by the "no second transfer" test; decide separately.
+
+Still in the app: `AlwaysConnectedAllow`, `LastReadStore`, `HistoryStore`, `WorkoutStore`, `H5600ConnectionGuard`.
+
 ## Modified Files
 
 Source and Gradle files currently changed:
@@ -247,9 +267,9 @@ First agent action:
 
 Remaining Phase 4 work, in order:
 
-1. Add `H5600SessionGateway` (plan section 10). The connection guard is done (Step 7); the gateway interface is what `BackgroundHealthRead` needs in order to move.
-2. Make `BackgroundHealthRead` depend on a small interface for `SessionManager`, `AlwaysConnectedAllow` and the stores, then move it.
-3. Abstract the stores (`HistoryStore`, `WorkoutStore`, `LastReadStore`) behind interfaces that do not need `Context`, `AppLog` or `Timber`, then move them.
+1. Abstract the stores (`HistoryStore`, `WorkoutStore`, `LastReadStore`) behind interfaces that do not need `Context`, `AppLog` or `Timber`, then move them. `H5600Session.onStored` and `dayMerger` are already callbacks, so `GShockApplication` is the adapter.
+2. Decide what to do with `AlwaysConnectedAllow` (switch state shared by the watch list UI and the read): keep it in the app behind `BackgroundReadHost.switchedOn`, as now, or move it.
+3. Add the Phase 1 contracts (`H5600Support` registry and no-op fallback) and the build-time switch for disabling the module, before any UI moves.
 
 Do not move UI, settings, or watch-health screens before these are done and the real-watch checks in plan section 18 pass.
 
