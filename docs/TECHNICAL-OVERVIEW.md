@@ -8,6 +8,8 @@ This is the starting map for understanding how Casio G-Shock Smart Sync works. T
 
 The diagram shows the major app blocks and how they connect. `ProgressEvents` carries events between components; the storage block distinguishes phone preferences from data stored in the watch scratchpad. `GShockAPI` owns the BLE link and watch protocol.
 
+For the staged extraction of DW-H5600 support and plugin integrations into separate Gradle and feature boundaries, see [H5600_PLUGINS_MODULARIZATION_PLAN.md](H5600_PLUGINS_MODULARIZATION_PLAN.md).
+
 ## The Main Idea
 
 The app has two kinds of work:
