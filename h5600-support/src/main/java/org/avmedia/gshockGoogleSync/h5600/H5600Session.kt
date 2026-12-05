@@ -10,7 +10,7 @@ import org.avmedia.gshockapi.model.StepCounterData
  * watch once. This object keeps no cache of its own; it is the one place that stores a transfer and says what happens
  * with it (the day merge, the history, the plugins).
  */
-internal object H5600Session {
+object H5600Session {
     private const val KEY = "H5600_LIFELOG"
 
     /** One LifeLog transfer at a time, shared by the Health screen and the plugins' reads. */
