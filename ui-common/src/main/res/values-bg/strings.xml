@@ -2,4 +2,5 @@
 <resources>
     <string name="cancel">Отказ</string>
     <string name="ok">ОК</string>
+    <string name="info">Информация</string>
 </resources>

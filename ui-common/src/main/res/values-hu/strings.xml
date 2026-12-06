@@ -2,4 +2,5 @@
 <resources>
     <string name="cancel">Mégsem</string>
     <string name="ok">OK</string>
+    <string name="info">Infó</string>
 </resources>

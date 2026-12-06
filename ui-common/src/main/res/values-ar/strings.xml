@@ -2,4 +2,5 @@
 <resources>
     <string name="cancel">إلغاء</string>
     <string name="ok">موافق</string>
+    <string name="info">معلومات</string>
 </resources>

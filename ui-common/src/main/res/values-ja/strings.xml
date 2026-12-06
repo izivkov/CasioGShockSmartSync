@@ -2,4 +2,5 @@
 <resources>
     <string name="cancel">キャンセル</string>
     <string name="ok">OK</string>
+    <string name="info">情報</string>
 </resources>
