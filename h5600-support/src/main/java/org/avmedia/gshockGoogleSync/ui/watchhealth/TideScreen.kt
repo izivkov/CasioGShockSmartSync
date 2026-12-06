@@ -52,7 +52,7 @@ fun TideScreen(
 }
 
 @Composable
-internal fun TideContent(
+fun TideContent(
     ui: TideUi,
     onBack: () -> Unit,
     onRefresh: () -> Unit,

@@ -334,6 +334,19 @@ Left in the app: `TideScreen` and `TideViewModel`. The ViewModel keeps the names
 
 After this step the app's `ui/watchhealth` has only the tide screen. `SettingsScreen`, the navigation graph and the plugin code reach the moved screens by the same names as before.
 
+### Step 16: the tide screen moves, with a name-store interface (not yet validated)
+
+Moved to `h5600-support/.../ui/watchhealth/`: `TideScreen` and `TideViewModel`. With them the app has no code left in `ui/watchhealth`; the whole watch-health group is in the module.
+
+The one app dependency was `LocalDataStorage` (the names of the three own tide points, which the watch cannot hold). It is a DataStore-backed singleton, so the module cannot have a second copy: DataStore allows one instance per file. Instead:
+
+- `TideNameStore` (module): `name(n)` and `setName(n, name)`. `TideViewModel` takes it instead of a `Context`.
+- `di/TideNamesModule.kt` (app): `LocalTideNameStore` implements it on `LocalDataStorage` and a Hilt `@Binds` provides it. The key is still `tide_point_name_<n>` and `put` is still asynchronous, so names saved by earlier versions are found and nothing about saving changed.
+
+`TideContent` was `internal`; it is public now (the Robolectric and screenshot tests call it from the app). `TIDE_CREDIT_LINE` and everything else stay as they were.
+
+Tests: `LocalTideNameStoreTest` (app, Robolectric, 4 tests): the keys are those of earlier versions, an unnamed point has an empty name, a name stored by an earlier version is found, a saved name lands under the old key. `TideScreenTest`, `TideScreenshotTest` and `SubScreenBackTest` still cover the screen.
+
 ## Modified Files
 
 Source and Gradle files currently changed:
@@ -413,7 +426,7 @@ Order that follows from this: shared widgets first, then `ui/watchhealth`, then 
 
 ## Next Extraction Slice
 
-1. Phase 5: the rest of `ui/watchhealth` one screen at a time (watch face is done), then the history screens, then the Health screen.
+1. Phase 5: `ui/watchhealth` is done. Next the history screens (`ui/health/history`), then the main Health screen.
 2. Phase 6: the call sites ask the registry (Step 9) instead of checking the model; the `GBD-H2000` question first; the build-time switch then.
 3. Phase 7: plugin exposure through normalized values.
 

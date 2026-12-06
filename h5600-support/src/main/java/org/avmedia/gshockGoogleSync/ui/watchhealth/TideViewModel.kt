@@ -1,17 +1,14 @@
 package org.avmedia.gshockGoogleSync.ui.watchhealth
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
 import org.avmedia.gshockapi.io.SettingWriteResult
 import org.avmedia.gshockapi.io.TideRecords
 import org.avmedia.gshockapi.io.TideSettingCodec
@@ -36,9 +33,9 @@ data class TideUi(
 @HiltViewModel
 class TideViewModel @Inject constructor(
     private val access: WatchSettingsAccess,
-    @ApplicationContext private val context: Context,
+    private val names: TideNameStore,
 ) : ViewModel() {
-    private val _ui = MutableStateFlow(TideUi(names = (1..TideUserPointCodec.POINTS).map { LocalDataStorage.get(context, nameKey(it), "") ?: "" }))
+    private val _ui = MutableStateFlow(TideUi(names = (1..TideUserPointCodec.POINTS).map { names.name(it) }))
     val ui: StateFlow<TideUi> = _ui.asStateFlow()
 
     init {
@@ -71,7 +68,7 @@ class TideViewModel @Inject constructor(
 
     /** Writes own point [n] (1 to 3), then selects it (unit 2 index 0 = n), in that order. The name stays in the app. */
     fun savePoint(n: Int, name: String, point: TideUserPointCodec.Point) = run("Own point $n") {
-        LocalDataStorage.put(context, nameKey(n), name.trim())
+        names.setName(n, name.trim())
         _ui.update { it.copy(names = it.names.toMutableList().also { l -> l[n - 1] = name.trim() }) }
         val written = access.updateTide(TideUserPointCodec.unit(n), TideUserPointCodec.TOUCHED) { TideUserPointCodec.withPoint(it, n, point) }
         if (written is SettingWriteResult.Failed) {
@@ -115,6 +112,4 @@ class TideViewModel @Inject constructor(
             readAll(text)
         }
     }
-
-    private fun nameKey(n: Int) = "tide_point_name_$n"
 }
