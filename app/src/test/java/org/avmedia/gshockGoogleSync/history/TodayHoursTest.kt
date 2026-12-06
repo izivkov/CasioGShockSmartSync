@@ -13,6 +13,7 @@ import org.avmedia.gshockGoogleSync.h5600.history.HistoryMapper
 import org.avmedia.gshockGoogleSync.h5600.history.HourRow
 import org.avmedia.gshockGoogleSync.h5600.history.StoredHealth
 import org.avmedia.gshockGoogleSync.h5600.history.TodayHours
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryStore
 
 /**
  * Before: HA `steps_by_hour` held only the newest transfer (hours 13 to 15 in one read, only 16 in the next), and

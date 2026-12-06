@@ -13,6 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.avmedia.gshockGoogleSync.h5600.history.HistoryDb
 import org.avmedia.gshockGoogleSync.watch.AppHistoryWatches
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutStore
 
 /** A workout delivered again (a later Health read, a mark that did not reach the watch) is kept once and pushed to Home Assistant once. */
 @RunWith(RobolectricTestRunner::class)

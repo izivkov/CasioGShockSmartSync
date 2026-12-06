@@ -17,7 +17,8 @@ import kotlinx.coroutines.flow.Flow
 interface HistoryFiles {
     fun get(watch: String, name: String): String?
 
-    fun put(watch: String, name: String, value: String)
+    /** Keeps [value]; [atMs] is its time (the store's clock when null). A value of time 0 is the oldest there can be. */
+    fun put(watch: String, name: String, value: String, atMs: Long? = null)
 
     /** True for the one watch that owns the file of older versions (one watch only). */
     fun isLegacyOwner(watch: String): Boolean
@@ -25,8 +26,14 @@ interface HistoryFiles {
 
 /** What the history database needs to know about watches. The app installs it once when it starts ([HistoryDb.watches]). */
 interface HistoryWatches {
+    /** The key of the connected watch; blank when no watch is connected. */
+    fun connectedKey(): String
+
     /** The key of the connected watch, else the last connected one; blank when there is none yet. */
     fun currentKey(context: Context): String
+
+    /** The key of the watch at [address]; blank for no address. */
+    fun keyOf(address: String): String
 
     fun files(context: Context): HistoryFiles
 }
@@ -127,7 +134,10 @@ abstract class HistoryDb : RoomDatabase() {
         @Volatile
         var watches: HistoryWatches? = null
 
-        private fun installed(): HistoryWatches =
+        private fun installed(): HistoryWatches = installedWatches()
+
+        /** The watches the app installed; the stores of the history ask them which watch they work for. */
+        internal fun installedWatches(): HistoryWatches =
             checkNotNull(watches) { "HistoryDb.watches is not installed: the app sets it when it starts" }
 
         /** The connected (else the last) watch's history: never another watch's. */

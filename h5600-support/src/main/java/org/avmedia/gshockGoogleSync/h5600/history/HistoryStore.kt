@@ -1,17 +1,12 @@
-package org.avmedia.gshockGoogleSync.history
+package org.avmedia.gshockGoogleSync.h5600.history
 
-import org.avmedia.gshockGoogleSync.log.AppLog
-import org.avmedia.gshockGoogleSync.log.LogSource
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.avmedia.gshockapi.model.StepCounterData
-import timber.log.Timber
-import org.avmedia.gshockGoogleSync.h5600.history.DayHeartRate
-import org.avmedia.gshockGoogleSync.h5600.history.HistoryMapper
-import org.avmedia.gshockGoogleSync.h5600.history.TodayHours
-import org.avmedia.gshockGoogleSync.h5600.history.HistoryDb
+import org.avmedia.gshockGoogleSync.h5600.H5600LogArea
+import org.avmedia.gshockGoogleSync.h5600.H5600Logging
 
 /** Keeps the history of the decoded transfers in [HistoryDb]. A failure is logged, never thrown into the watch session. */
 object HistoryStore {
@@ -32,8 +27,8 @@ object HistoryStore {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            Timber.w(error, "Saving the health history failed")
-            AppLog.failure(LogSource.Health, "Saving the health history failed", error)
+            H5600Logging.log.warn(error, "Saving the health history failed")
+            H5600Logging.log.failure(H5600LogArea.HEALTH, "Saving the health history failed", error)
         }
     }
 }

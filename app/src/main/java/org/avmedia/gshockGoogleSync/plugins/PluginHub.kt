@@ -16,7 +16,7 @@ import org.avmedia.gshockGoogleSync.BuildConfig
 import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.h5600.history.HistoryDb
 import org.avmedia.gshockGoogleSync.h5600.history.HistoryMapper
-import org.avmedia.gshockGoogleSync.history.WorkoutStore
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutStore
 import org.avmedia.gshockGoogleSync.log.AppLog
 import org.avmedia.gshockGoogleSync.log.LogSource
 import org.avmedia.gshockGoogleSync.session.ConnectionCause

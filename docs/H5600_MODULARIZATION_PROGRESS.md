@@ -229,6 +229,26 @@ Still in the app: `HistoryStore`, `WorkoutStore`, `LastReadStore` (`AppLog`, `Ti
 
 Watch for: Room's annotation processing now runs in a library module with `correctErrorTypes`; `HistoryDb_Impl` is generated in the module. Existing installs keep their database files: names, versions and migrations are unchanged.
 
+### Step 11: the stores move into the module (not yet validated)
+
+Phase 3 (data and history) is now in the module apart from its tests. The app has no `history` package in `src/main` any more.
+
+Moved to `h5600/history/`: `HistoryStore`, `WorkoutStore`, `LastReadStore`.
+
+Seams (all installed by `GShockApplication.onCreate`):
+
+- Logging: new `H5600Log` (`warn` for the developer log, `failure(area, message, error)` for the person's app log) with `H5600LogArea` (`HEALTH`, `WORKOUTS`) and the holder `H5600Logging.log`, which is silent until the app installs `AppH5600Log` (`log/AppH5600Log.kt`: Timber and `AppLog`). The stores make the same two calls as before at the same places. The module has no Timber.
+- Watches: `HistoryWatches` gained `connectedKey()` (the old `CurrentWatch.key()`) and `keyOf(address)` (`WatchKeys.of`); `HistoryFiles.put` gained an optional `atMs` (the one-time migration of the old SharedPreferences values stores them with time 0, as before). `HistoryDb.installedWatches()` (module-internal) is what `LastReadStore` asks; `AppHistoryWatches` implements it all on the app's `WatchStore`.
+
+Tests: new `LastReadStoreTest` (app, Robolectric, 8 tests; it had none): round trip, a watch never read, values per watch, no connected watch (the last one is shown, nothing saved), a read without a goal keeps the earlier goal, the one-time move of the values of older versions to the legacy owner (with time 0), another watch never takes them, no installed watches (nothing stored, nothing throws). `WorkoutStoreTest` is unchanged apart from its import.
+
+Tests that stay in the app for now: `HistoryDbTest`, `WorkoutDbTest`, `HistoryMigrationTest`, `DayHeartRateTest`, `WorkoutStoreTest`, `LastReadStoreTest`, and the mapper, series and export tests. They share `HistoryTestData` and `WorkoutTestData` (`internal` to the app's tests) and the Room ones need Robolectric. Moving them needs a Robolectric setup and shared fixtures in the module; that is optional clean-up, not a blocker.
+
+Behavior notes:
+
+- `H5600Logging.log` is silent by default, so a test or tool that does not install it logs nothing instead of failing.
+- `WorkoutStore.onDownloaded` (the Home Assistant push) is still wired by `PluginHub`.
+
 ## Modified Files
 
 Source and Gradle files currently changed:
@@ -296,14 +316,14 @@ First agent action:
 
 ## Next Extraction Slice
 
-Remaining Phase 3 and 4 work, in order:
+Phase 3 and the session part of Phase 4 are done. What is left before the UI:
 
-1. `HistoryStore`, `WorkoutStore`, `LastReadStore`: replace `AppLog`, `Timber`, `AppStores` and `WatchKeys` with small interfaces (a log, the per-watch value store), then move them. `GShockApplication` already wires their callbacks into `H5600Session`.
-2. `AlwaysConnectedAllow` and the `CompanionDeviceCoordinator` policy: decide what stays in the app.
-3. Phase 6: the call sites ask the registry (Step 9) instead of checking the model; add the build-time switch then.
-4. Phase 5: ViewModels and Compose screens.
+1. `AlwaysConnectedAllow` and the `CompanionDeviceCoordinator` policy (which watch may start a background read, when the person's switch takes over): decide what stays in the app. `BackgroundReadHost` already hides them from the module.
+2. Phase 6: the call sites ask the registry (Step 9) instead of checking the model. The `GBD-H2000` question comes first. Add the build-time switch then.
+3. Phase 5: ViewModels and Compose screens (`ui/health`, `ui/health/history`, `ui/watchhealth`), then the watch-specific entries in alarms and settings.
+4. Phase 7: plugin exposure through normalized values.
 
-Do not move UI, settings, or watch-health screens before these are done and the real-watch checks in plan section 18 pass.
+Do not move UI, settings, or watch-health screens before the real-watch checks in plan section 18 pass for what is already moved.
 
 ## Rollback
 

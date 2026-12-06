@@ -72,15 +72,16 @@ class GShockApplication : Application() {
         }
         // Workouts: a workout is marked fetched on the watch only after it is stored.
         org.avmedia.gshockapi.io.H5600WorkoutIO.sink =
-            { org.avmedia.gshockGoogleSync.history.WorkoutStore.save(applicationContext, it) }
+            { org.avmedia.gshockGoogleSync.h5600.history.WorkoutStore.save(applicationContext, it) }
         // The App log: the app's lines and the library's (its log hook) in one rolling file.
         org.avmedia.gshockGoogleSync.log.AppLog.install()
         org.avmedia.gshockGoogleSync.h5600.H5600Session.onStored =
-            { org.avmedia.gshockGoogleSync.history.HistoryStore.record(applicationContext, it) }
+            { org.avmedia.gshockGoogleSync.h5600.history.HistoryStore.record(applicationContext, it) }
         org.avmedia.gshockGoogleSync.h5600.H5600Session.dayMerger =
-            { org.avmedia.gshockGoogleSync.history.HistoryStore.mergeDay(applicationContext, it) }
+            { org.avmedia.gshockGoogleSync.h5600.history.HistoryStore.mergeDay(applicationContext, it) }
         // The history database lives in the H5600 module; it asks the app which watch is current.
         org.avmedia.gshockGoogleSync.h5600.history.HistoryDb.watches = org.avmedia.gshockGoogleSync.watch.AppHistoryWatches
+        org.avmedia.gshockGoogleSync.h5600.H5600Logging.log = org.avmedia.gshockGoogleSync.log.AppH5600Log
         // A LifeLog transfer of an earlier connection must not store or release anything in a later one.
         org.avmedia.gshockGoogleSync.session.H5600ConnectionGuard.install(CoroutineScope(Dispatchers.Default), sessionManager)
         ActivityProvider.initialize(this)

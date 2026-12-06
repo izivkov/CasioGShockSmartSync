@@ -17,7 +17,7 @@ import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.h5600.session.ActivityStore
 import org.avmedia.gshockGoogleSync.h5600.session.BackgroundReadHost
 import org.avmedia.gshockGoogleSync.h5600.session.H5600BackgroundRead
-import org.avmedia.gshockGoogleSync.history.LastReadStore
+import org.avmedia.gshockGoogleSync.h5600.history.LastReadStore
 import org.avmedia.gshockGoogleSync.log.AppLog
 import org.avmedia.gshockGoogleSync.log.LogSource
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
