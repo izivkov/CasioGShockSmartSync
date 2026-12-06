@@ -43,7 +43,7 @@ fun NotificationSettingsScreen(
 }
 
 @Composable
-internal fun NotificationSettingsContent(
+fun NotificationSettingsContent(
     ui: NotificationSettingsUi,
     onBack: () -> Unit,
     viewModel: NotificationSettingsViewModel,

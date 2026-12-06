@@ -54,7 +54,7 @@ fun WatchHealthSettingsScreen(
 }
 
 @Composable
-internal fun WatchHealthSettingsContent(
+fun WatchHealthSettingsContent(
     ui: WatchHealthUi,
     onBack: () -> Unit,
     viewModel: WatchHealthSettingsViewModel,

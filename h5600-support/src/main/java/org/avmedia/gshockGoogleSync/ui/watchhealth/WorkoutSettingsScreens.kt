@@ -46,7 +46,7 @@ fun WorkoutSettingsListScreen(
 }
 
 @Composable
-internal fun WorkoutSettingsListContent(
+fun WorkoutSettingsListContent(
     ui: WorkoutListUi,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
@@ -94,7 +94,7 @@ fun WorkoutActivityScreen(
 }
 
 @Composable
-internal fun WorkoutActivityContent(
+fun WorkoutActivityContent(
     ui: WorkoutActivityUi,
     onBack: () -> Unit,
     viewModel: WorkoutActivityViewModel,

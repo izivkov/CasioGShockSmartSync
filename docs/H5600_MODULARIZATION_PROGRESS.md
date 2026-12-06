@@ -324,6 +324,16 @@ Still in the app, in `ui/watchhealth`: `TideScreen`/`TideViewModel` (uses `Local
 
 Watch for: this is the first Hilt code in the module. If the app fails with a missing binding or a duplicate, check that the Hilt plugin is applied to `h5600-support` and that the app's `hilt-compiler` and the module's agree on the version. Not tested here: the screens' behavior is unchanged, and `SubScreenBackTest`, `WatchFacesPerModelUiTest` and `MainScreensUiTest` (Robolectric) are the check.
 
+### Step 15: the other watch-health screens move (not yet validated)
+
+Same pattern as Step 14, nothing new in it. Moved to `h5600-support/.../ui/watchhealth/` (package unchanged): `NotificationSettingsScreen` and `NotificationSettingsViewModel`, `WatchHealthSettingsScreen` and `WatchHealthSettingsViewModel`, `WorkoutSettingsScreens` and `WorkoutSettingsViewModels` (list and per-activity), `ProfileSection`, `BodyUnits`.
+
+None of them imports anything from the app. Four `internal` content functions that the app's Robolectric and screenshot tests call from another module are public now: `NotificationSettingsContent`, `WatchHealthSettingsContent`, `WorkoutSettingsListContent`, `WorkoutActivityContent` (their parameter types were already public). Every other `internal` or `private` declaration stays as it was.
+
+Left in the app: `TideScreen` and `TideViewModel`. The ViewModel keeps the names of the user's own tide points in `LocalDataStorage` (app preferences). Moving it needs a small seam for that storage, with the same preference keys so existing names survive.
+
+After this step the app's `ui/watchhealth` has only the tide screen. `SettingsScreen`, the navigation graph and the plugin code reach the moved screens by the same names as before.
+
 ## Modified Files
 
 Source and Gradle files currently changed:
