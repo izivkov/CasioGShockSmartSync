@@ -1,6 +1,6 @@
 package org.avmedia.gshockGoogleSync.watch
 
-import org.avmedia.gshockGoogleSync.history.HistoryDb
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryDb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -78,11 +78,11 @@ class WatchStoreTest {
     }
 
     @Test fun eachWatchHasItsOwnHistoryFileAndTheOldFileIsTheLegacyOwners() {
-        assertEquals(HistoryDb.NAME, HistoryDb.fileFor(store, a, legacyFileExists = true))
-        val other = HistoryDb.fileFor(store, b, legacyFileExists = true)
+        assertEquals(HistoryDb.NAME, HistoryDb.fileFor(store.asHistoryFiles(), a, legacyFileExists = true))
+        val other = HistoryDb.fileFor(store.asHistoryFiles(), b, legacyFileExists = true)
         assertNotEquals(HistoryDb.NAME, other)
-        assertEquals("kept: the same file next time", other, HistoryDb.fileFor(store, b, legacyFileExists = true))
-        assertNotEquals("no watch never opens a watch's history", HistoryDb.NAME, HistoryDb.fileFor(store, "", legacyFileExists = true))
+        assertEquals("kept: the same file next time", other, HistoryDb.fileFor(store.asHistoryFiles(), b, legacyFileExists = true))
+        assertNotEquals("no watch never opens a watch's history", HistoryDb.NAME, HistoryDb.fileFor(store.asHistoryFiles(), "", legacyFileExists = true))
     }
 
     /** One helper everywhere: a value stored for A never reaches B, and stays marked until confirmed. */

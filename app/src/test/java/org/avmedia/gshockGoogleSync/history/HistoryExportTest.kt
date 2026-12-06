@@ -7,6 +7,7 @@ import org.junit.Test
 import org.avmedia.gshockGoogleSync.h5600.history.DayRow
 import org.avmedia.gshockGoogleSync.h5600.history.HourRow
 import org.avmedia.gshockGoogleSync.h5600.history.NightRow
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryExport
 
 class HistoryExportTest {
     private val days = listOf(DayRow("2026-11-20", steps = 5000, kcal = 310), DayRow("2026-11-21"))

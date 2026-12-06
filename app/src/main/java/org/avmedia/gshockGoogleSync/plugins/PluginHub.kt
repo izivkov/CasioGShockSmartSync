@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.avmedia.gshockGoogleSync.BuildConfig
 import org.avmedia.gshockGoogleSync.di.GShockRepository
-import org.avmedia.gshockGoogleSync.history.HistoryDb
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryDb
 import org.avmedia.gshockGoogleSync.h5600.history.HistoryMapper
 import org.avmedia.gshockGoogleSync.history.WorkoutStore
 import org.avmedia.gshockGoogleSync.log.AppLog

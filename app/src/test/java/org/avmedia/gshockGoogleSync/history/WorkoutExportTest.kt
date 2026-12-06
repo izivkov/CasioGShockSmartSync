@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.avmedia.gshockGoogleSync.h5600.history.WorkoutMapper
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutExport
 
 class WorkoutExportTest {
     private val b = WorkoutMapper.map(WorkoutTestData.session(kcal = null), 1L)

@@ -7,6 +7,7 @@ import org.avmedia.gshockapi.model.WorkoutSession
 import timber.log.Timber
 import org.avmedia.gshockGoogleSync.h5600.history.WorkoutMapper
 import org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryDb
 
 /**
  * Keeps downloaded workouts in [HistoryDb]; the Home Assistant sensors read the newest stored one ([newest]).

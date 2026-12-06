@@ -1,4 +1,4 @@
-package org.avmedia.gshockGoogleSync.history
+package org.avmedia.gshockGoogleSync.h5600.history
 
 import com.google.gson.GsonBuilder
 import org.avmedia.gshockGoogleSync.h5600.history.DayRow

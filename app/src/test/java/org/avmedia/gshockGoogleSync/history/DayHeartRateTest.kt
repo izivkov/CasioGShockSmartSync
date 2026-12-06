@@ -16,6 +16,7 @@ import org.robolectric.RuntimeEnvironment
 import org.avmedia.gshockGoogleSync.h5600.history.DayHeartRate
 import org.avmedia.gshockGoogleSync.h5600.history.HistoryMapper
 import org.avmedia.gshockGoogleSync.h5600.history.HrSlotRow
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryDb
 
 /** The day's heart rate curve: partial reads merge into one day, nothing after now, max and min with their times. */
 @RunWith(RobolectricTestRunner::class)

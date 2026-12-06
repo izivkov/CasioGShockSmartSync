@@ -4,8 +4,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
 import java.io.File
-import org.avmedia.gshockGoogleSync.history.HistoryDb
-import org.avmedia.gshockGoogleSync.history.WorkoutExport
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryDb
+import org.avmedia.gshockGoogleSync.h5600.history.WorkoutExport
 
 /** Writes all workouts to a file in the share folder and hands it to the Android share sheet. Nothing is uploaded. */
 internal object WorkoutShare {

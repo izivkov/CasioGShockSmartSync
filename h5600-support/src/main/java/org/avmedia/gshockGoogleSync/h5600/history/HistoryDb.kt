@@ -1,4 +1,4 @@
-package org.avmedia.gshockGoogleSync.history
+package org.avmedia.gshockGoogleSync.h5600.history
 
 import android.content.Context
 import androidx.room.Dao
@@ -12,15 +12,24 @@ import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
-import org.avmedia.gshockGoogleSync.h5600.history.DayRow
-import org.avmedia.gshockGoogleSync.h5600.history.HistoryBatch
-import org.avmedia.gshockGoogleSync.h5600.history.HourRow
-import org.avmedia.gshockGoogleSync.h5600.history.HrSlotRow
-import org.avmedia.gshockGoogleSync.h5600.history.NightRow
-import org.avmedia.gshockGoogleSync.h5600.history.WorkoutBatch
-import org.avmedia.gshockGoogleSync.h5600.history.WorkoutLapRow
-import org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow
-import org.avmedia.gshockGoogleSync.h5600.history.WorkoutSampleRow
+
+/** The database files of the watches are kept with each watch's values; this is what that needs from the app. */
+interface HistoryFiles {
+    fun get(watch: String, name: String): String?
+
+    fun put(watch: String, name: String, value: String)
+
+    /** True for the one watch that owns the file of older versions (one watch only). */
+    fun isLegacyOwner(watch: String): Boolean
+}
+
+/** What the history database needs to know about watches. The app installs it once when it starts ([HistoryDb.watches]). */
+interface HistoryWatches {
+    /** The key of the connected watch, else the last connected one; blank when there is none yet. */
+    fun currentKey(context: Context): String
+
+    fun files(context: Context): HistoryFiles
+}
 
 @Dao
 abstract class HistoryDao {
@@ -114,13 +123,20 @@ abstract class HistoryDb : RoomDatabase() {
 
         private val instances = java.util.concurrent.ConcurrentHashMap<String, HistoryDb>()
 
+        /** Set by the app when it starts; without it no database is opened. */
+        @Volatile
+        var watches: HistoryWatches? = null
+
+        private fun installed(): HistoryWatches =
+            checkNotNull(watches) { "HistoryDb.watches is not installed: the app sets it when it starts" }
+
         /** The connected (else the last) watch's history: never another watch's. */
-        fun get(context: Context): HistoryDb = forWatch(context, org.avmedia.gshockGoogleSync.watch.CurrentWatch.keyOrLast(context))
+        fun get(context: Context): HistoryDb = forWatch(context, installed().currentKey(context))
 
         /** The history of [watch], one database file per watch ([fileFor]). */
         fun forWatch(context: Context, watch: String): HistoryDb {
             val app = context.applicationContext
-            val name = fileFor(org.avmedia.gshockGoogleSync.watch.AppStores.watchStore(app), watch, app.getDatabasePath(NAME).exists())
+            val name = fileFor(installed().files(app), watch, app.getDatabasePath(NAME).exists())
             return instances[name] ?: synchronized(this) {
                 instances.getOrPut(name) {
                     Room.databaseBuilder(app, HistoryDb::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
@@ -135,11 +151,11 @@ abstract class HistoryDb : RoomDatabase() {
          * older versions ([NAME], one watch only) is the legacy owner's (the registered GBX); every other watch gets its
          * own. No watch yet: an empty file of its own, never a watch's history.
          */
-        fun fileFor(store: org.avmedia.gshockGoogleSync.watch.WatchStore, watch: String, legacyFileExists: Boolean): String {
+        fun fileFor(files: HistoryFiles, watch: String, legacyFileExists: Boolean): String {
             if (watch.isBlank()) return "health_history-none.db"
-            store.get(watch, FILE)?.value?.let { return it }
-            val name = if (legacyFileExists && store.isLegacyOwner(watch)) NAME else "health_history-$watch.db"
-            store.put(watch, FILE, name)
+            files.get(watch, FILE)?.let { return it }
+            val name = if (legacyFileExists && files.isLegacyOwner(watch)) NAME else "health_history-$watch.db"
+            files.put(watch, FILE, name)
             return name
         }
     }

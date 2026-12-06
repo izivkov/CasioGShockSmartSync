@@ -10,6 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.avmedia.gshockGoogleSync.h5600.history.WorkoutMapper
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryDb
 
 @RunWith(RobolectricTestRunner::class)
 class WorkoutDbTest {

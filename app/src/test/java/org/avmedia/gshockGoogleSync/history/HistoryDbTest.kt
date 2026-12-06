@@ -12,6 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.avmedia.gshockGoogleSync.h5600.history.HistoryMapper
 import org.avmedia.gshockGoogleSync.h5600.history.HistorySeries
+import org.avmedia.gshockGoogleSync.h5600.history.HistoryDb
 
 @RunWith(RobolectricTestRunner::class)
 class HistoryDbTest {

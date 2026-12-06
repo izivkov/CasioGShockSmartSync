@@ -215,6 +215,20 @@ Finding: the library maps `GBD-H2000` to the DW-H5600 model but does not list it
 
 Not done on purpose: the build-time switch for disabling the module. The app still imports H5600 types in many places, so a flag could only hide entries that nothing asks the registry about yet. It goes into Phase 6, when the call sites use the registry.
 
+### Step 10: the history database moves into the module (not yet validated)
+
+Decision (yours): Room lives in the module.
+
+Moved to `h5600-support/.../h5600/history/`: `HistoryDb` (the `@Database`, the migrations 1 to 2 and 2 to 3, the per-watch file naming), `HistoryDao`, `HistoryExport`, `WorkoutExport`. Room is processed in the module now: `kotlin-kapt` plugin, `api(room-runtime)`, `room-ktx`, `kapt(room-compiler)` and `gson` in `h5600-support/build.gradle`. The app no longer runs the Room compiler (`kapt(libs.room.compiler)` removed from `app/build.gradle`; nothing else in the app has Room annotations). `exportSchema` is still false, so there is no schema directory to move. The unused `room-common` catalog entry from Step 5 is removed.
+
+Seam: the database needs two things only the app knows, which watch is current and where each watch's file name is kept. The module defines `HistoryFiles` (get, put, isLegacyOwner) and `HistoryWatches` (`currentKey`, `files`). `HistoryDb.get(context)` and `forWatch(context, watch)` keep their signatures. `HistoryDb.watches` is set once by `GShockApplication.onCreate` to `AppHistoryWatches` (new, `watch/AppHistoryWatches.kt`, which also adapts `WatchStore` with `asHistoryFiles()`). If it is not set, the first database call fails with a clear `IllegalStateException`; the stores run only after `Application.onCreate`, so this cannot happen in the app. `HistoryDb.fileFor` now takes `HistoryFiles`.
+
+Tests: `HistoryDbFilesTest` (module, 6 tests) covers the file naming without Android. In the app, `WatchStoreTest` wraps its store with `asHistoryFiles()`, and `WorkoutStoreTest` installs `AppHistoryWatches` itself (the only test that opens the database through the stores). The Room and Robolectric tests (`HistoryDbTest`, `WorkoutDbTest`, `HistoryMigrationTest`, `DayHeartRateTest`) stay in the app and run against the module's classes, because they share `HistoryTestData` and `WorkoutTestData`.
+
+Still in the app: `HistoryStore`, `WorkoutStore`, `LastReadStore` (`AppLog`, `Timber`, `AppStores`, `WatchKeys`).
+
+Watch for: Room's annotation processing now runs in a library module with `correctErrorTypes`; `HistoryDb_Impl` is generated in the module. Existing installs keep their database files: names, versions and migrations are unchanged.
+
 ## Modified Files
 
 Source and Gradle files currently changed:
@@ -282,11 +296,12 @@ First agent action:
 
 ## Next Extraction Slice
 
-Remaining Phase 4 work, in order:
+Remaining Phase 3 and 4 work, in order:
 
-1. Abstract the stores (`HistoryStore`, `WorkoutStore`, `LastReadStore`) behind interfaces that do not need `Context`, `AppLog` or `Timber`, then move them. `H5600Session.onStored` and `dayMerger` are already callbacks, so `GShockApplication` is the adapter.
-2. Decide what to do with `AlwaysConnectedAllow` (switch state shared by the watch list UI and the read): keep it in the app behind `BackgroundReadHost.switchedOn`, as now, or move it.
-3. Phase 1 contracts are in (Step 9). Next: a Hilt binding for the registry, then call sites start asking it (Phase 6), with the build-time switch.
+1. `HistoryStore`, `WorkoutStore`, `LastReadStore`: replace `AppLog`, `Timber`, `AppStores` and `WatchKeys` with small interfaces (a log, the per-watch value store), then move them. `GShockApplication` already wires their callbacks into `H5600Session`.
+2. `AlwaysConnectedAllow` and the `CompanionDeviceCoordinator` policy: decide what stays in the app.
+3. Phase 6: the call sites ask the registry (Step 9) instead of checking the model; add the build-time switch then.
+4. Phase 5: ViewModels and Compose screens.
 
 Do not move UI, settings, or watch-health screens before these are done and the real-watch checks in plan section 18 pass.
 

@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.kapt)
 }
 
 android {
@@ -27,8 +28,11 @@ android {
 dependencies {
     implementation(libs.gshockapi)
     implementation(libs.kotlinx.coroutines.core)
-    // Annotations only (@Entity, @PrimaryKey) for the row classes; Room itself stays in the app.
-    implementation(libs.room.common)
+    // The history database: its rows, DAO and database class live here, so the generated Room code does too.
+    api(libs.room.runtime)
+    implementation(libs.room.ktx)
+    kapt(libs.room.compiler)
+    implementation(libs.gson)
 
     implementation(libs.androidx.core.ktx)
     implementation(platform(libs.androidx.compose.bom))
@@ -38,4 +42,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+}
+
+// Allow references to generated code
+kapt {
+    correctErrorTypes = true
 }

@@ -79,6 +79,8 @@ class GShockApplication : Application() {
             { org.avmedia.gshockGoogleSync.history.HistoryStore.record(applicationContext, it) }
         org.avmedia.gshockGoogleSync.h5600.H5600Session.dayMerger =
             { org.avmedia.gshockGoogleSync.history.HistoryStore.mergeDay(applicationContext, it) }
+        // The history database lives in the H5600 module; it asks the app which watch is current.
+        org.avmedia.gshockGoogleSync.h5600.history.HistoryDb.watches = org.avmedia.gshockGoogleSync.watch.AppHistoryWatches
         // A LifeLog transfer of an earlier connection must not store or release anything in a later one.
         org.avmedia.gshockGoogleSync.session.H5600ConnectionGuard.install(CoroutineScope(Dispatchers.Default), sessionManager)
         ActivityProvider.initialize(this)

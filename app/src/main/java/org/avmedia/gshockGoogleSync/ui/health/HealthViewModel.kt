@@ -152,7 +152,7 @@ class HealthViewModel @Inject constructor(
         if (!isDwH5600()) return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val stored = runCatching {
-                val dao = org.avmedia.gshockGoogleSync.history.HistoryDb.get(appContext).dao()
+                val dao = org.avmedia.gshockGoogleSync.h5600.history.HistoryDb.get(appContext).dao()
                 org.avmedia.gshockGoogleSync.h5600.history.StoredHealth.stepData(dao.allDays(), org.avmedia.gshockGoogleSync.history.LastReadStore.load(appContext), hrOfDay = { dao.hrSlotsOf(it) }) { dao.hoursOf(it) }
             }.onFailure { Timber.w(it, "Health: reading the stored history failed"); AppLog.failure(LogSource.Health, "Reading the stored history failed", it) }.getOrNull() ?: return@launch
             _state.update { current ->
