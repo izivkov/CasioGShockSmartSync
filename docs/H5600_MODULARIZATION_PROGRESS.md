@@ -393,7 +393,7 @@ First agent action:
 2. If it succeeds, run:
 
 ```bash
-./gradl --no-daemon --max-workers=2 :app:testGithubDebugUnitTest
+./gradlew --no-daemon --max-workers=2 :app:testGithubDebugUnitTest
 ```
 
 3. Confirm no old `H5600Session` package references remain.

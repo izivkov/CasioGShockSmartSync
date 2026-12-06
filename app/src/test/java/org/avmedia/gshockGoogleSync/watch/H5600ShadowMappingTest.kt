@@ -1,3 +1,5 @@
+package org.avmedia.gshockGoogleSync.watch
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -6,7 +8,6 @@ import kotlinx.coroutines.test.setMain
 import org.avmedia.gshockGoogleSync.h5600.H5600Feature
 import org.avmedia.gshockGoogleSync.ui.alarms.smartAlarmShown
 import org.avmedia.gshockGoogleSync.ui.watchhealth.isH5600Watch
-import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 import org.avmedia.gshockapi.WatchInfo
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,6 +19,8 @@ import org.junit.Test
 /**
  * The model the library resolves a watch to decides whether it is an H5600: every H5600 entry of the app asks the same
  * registry, and every watch of the DW-H5600 model gets all of them.
+ *
+ * `WatchInfo.setNameAndModel` publishes the name through `ProgressEvents`, which needs a Main dispatcher: the tests set one.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class H5600ShadowMappingTest {
