@@ -34,7 +34,7 @@ fun WatchFaceScreen(
 }
 
 @Composable
-internal fun WatchFaceContent(
+fun WatchFaceContent(
     ui: WatchFaceUi,
     onBack: () -> Unit,
     onRefresh: () -> Unit,

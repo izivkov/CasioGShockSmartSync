@@ -38,7 +38,7 @@ object Capabilities {
         val w = org.avmedia.gshockapi.WatchInfo
         return of(
             Model(
-                healthFamily = w.isH5600Family(w.name),
+                healthFamily = org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features.isH5600Watch(),
                 alwaysConnected = runCatching { w.alwaysConnected }.getOrDefault(false),
                 notifications = notifications,
                 battery = w.hasBatteryLevel, temperature = w.hasTemperature, stepCounter = w.hasStepCounter,

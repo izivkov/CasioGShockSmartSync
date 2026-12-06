@@ -1,81 +1,87 @@
-package org.avmedia.gshockGoogleSync.watch
-
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.avmedia.gshockGoogleSync.h5600.H5600Feature
-import org.avmedia.gshockGoogleSync.ui.alarms.smartAlarmShownFor
+import org.avmedia.gshockGoogleSync.ui.alarms.smartAlarmShown
 import org.avmedia.gshockGoogleSync.ui.watchhealth.isH5600Watch
+import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 import org.avmedia.gshockapi.WatchInfo
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /**
- * The H5600 feature registry gives the same answer as the checks the screens make today, for every kind of watch. Until the
- * screens ask the registry, this test is what keeps the two from drifting apart.
+ * The model the library resolves a watch to decides whether it is an H5600: every H5600 entry of the app asks the same
+ * registry, and every watch of the DW-H5600 model gets all of them.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class H5600ShadowMappingTest {
-    @After fun tearDown() = WatchInfo.reset()
+    @Before fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
 
-    private val watches = listOf(
-        "DW-H5600", "DW-GH5600", "GM-H5600", "GBX-H5600", // the H5600 family
-        "GBD-H2000", // the DW-H5600 model, but not in the family
+    @After fun tearDown() {
+        WatchInfo.reset()
+        Dispatchers.resetMain()
+    }
+
+    private val h5600Models = listOf("DW-H5600", "DW-GH5600", "GM-H5600", "GBX-H5600", "GBD-H2000")
+    private val others = listOf(
         "GBD-H1000", "GBD-100", "GW-B5600", "GMW-B5000", "DW-B5600", "ABL-100", "ABL-100WE", "OCW-S400", "OCW-S7000", "GA-B2100",
         "Some Other Watch",
-    ).map { "CASIO $it" }
+    )
 
-    /** What each screen checks today. */
-    private fun today(feature: H5600Feature): Boolean = when (feature) {
-        // HealthViewModel.isDwH5600() (private): the model, not the family.
-        H5600Feature.HEALTH -> WatchInfo.model == WatchInfo.WatchModel.DW_H5600
-        // SettingsScreen: the five rows of WatchHealthLinks show together.
-        H5600Feature.WATCH_FACE,
-        H5600Feature.TIDE,
-        H5600Feature.WATCH_HEALTH_SETTINGS,
-        H5600Feature.WORKOUT_SETTINGS,
-        H5600Feature.NOTIFICATION_SETTINGS,
-        -> isH5600Watch()
-        // The Alarms tab.
-        H5600Feature.SMART_ALARM -> smartAlarmShownFor(WatchInfo.name)
-    }
+    private fun entries() = H5600Feature.values().filter { WatchInfoH5600Features.registry.isAvailable(it) }.toSet()
 
-    private fun registry(feature: H5600Feature) = WatchInfoH5600Features.registry.isAvailable(feature)
-
-    @Test fun theRegistryAnswersAsTheScreensDoForEveryWatch() {
-        for (watch in watches) {
-            WatchInfo.setNameAndModel(watch)
-            for (feature in H5600Feature.values()) {
-                assertEquals("$watch, $feature", today(feature), registry(feature))
-            }
-        }
-    }
-
-    @Test fun theFamilyGetsEveryEntry() {
-        for (watch in listOf("DW-H5600", "DW-GH5600", "GM-H5600", "GBX-H5600")) {
+    @Test fun everyWatchOfTheH5600ModelGetsEveryEntry() {
+        for (watch in h5600Models) {
             WatchInfo.setNameAndModel("CASIO $watch")
-            assertEquals(watch, H5600Feature.values().toSet(), H5600Feature.values().filter { registry(it) }.toSet())
+            assertEquals(watch, H5600Feature.values().toSet(), entries())
         }
-    }
-
-    @Test fun aWatchOfTheModelOutsideTheFamilyGetsOnlyTheHealthScreen() {
-        WatchInfo.setNameAndModel("CASIO GBD-H2000")
-        assertEquals(setOf(H5600Feature.HEALTH), H5600Feature.values().filter { registry(it) }.toSet())
     }
 
     @Test fun otherWatchesGetNothing() {
-        for (watch in listOf("ABL-100", "GW-B5600", "OCW-S400", "Some Other Watch")) {
+        for (watch in others) {
             WatchInfo.setNameAndModel("CASIO $watch")
-            assertEquals(watch, emptySet<H5600Feature>(), H5600Feature.values().filter { registry(it) }.toSet())
+            assertEquals(watch, emptySet<H5600Feature>(), entries())
+        }
+    }
+
+    @Test fun theScreensAskTheSameThing() {
+        for (watch in h5600Models + others) {
+            WatchInfo.setNameAndModel("CASIO $watch")
+            val h5600 = WatchInfo.model == WatchInfo.WatchModel.DW_H5600
+            assertEquals(watch, h5600, isH5600Watch())
+            assertEquals(watch, h5600, smartAlarmShown())
+            assertEquals(watch, h5600, WatchInfoH5600Features.facts().isH5600)
+            assertEquals(watch, h5600, entries().isNotEmpty())
         }
     }
 
     @Test fun withNoWatchConnectedThereAreNoEntries() {
         WatchInfo.reset()
-        assertEquals(emptySet<H5600Feature>(), H5600Feature.values().filter { registry(it) }.toSet())
+        assertEquals(emptySet<H5600Feature>(), entries())
     }
 
     @Test fun theRegistryFollowsAReconnectToAnotherWatch() {
         WatchInfo.setNameAndModel("CASIO ABL-100")
-        assertEquals(false, registry(H5600Feature.WATCH_FACE))
+        assertFalse(WatchInfoH5600Features.registry.isAvailable(H5600Feature.WATCH_FACE))
         WatchInfo.setNameAndModel("CASIO DW-H5600")
-        assertEquals(true, registry(H5600Feature.WATCH_FACE))
+        assertTrue(WatchInfoH5600Features.registry.isAvailable(H5600Feature.WATCH_FACE))
+    }
+
+    /** A device name seen before a connection can only use the library's family list until it offers a name-to-model lookup. */
+    @Test fun aNameSeenBeforeAConnectionStillUsesTheFamilyListUntilTheLibraryOffersALookup() {
+        for (watch in listOf("DW-H5600", "DW-GH5600", "GM-H5600", "GBX-H5600")) {
+            assertTrue(watch, WatchInfoH5600Features.isH5600Name("CASIO $watch"))
+        }
+        assertFalse(WatchInfoH5600Features.isH5600Name("CASIO GW-B5600"))
+        // The known gap: GBD-H2000 is the DW-H5600 model but not in the list. Change this when the library has the lookup.
+        assertFalse(WatchInfoH5600Features.isH5600Name("CASIO GBD-H2000"))
     }
 }

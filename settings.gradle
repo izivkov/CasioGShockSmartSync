@@ -17,7 +17,7 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Casio GShock Smart Sync"
-include ':app', ':h5600-support'
+include ':app', ':h5600-support', ':ui-common'
 
 // The plugin interface and the plugins come from ExcuseMi/smartsync-plugins through JitPack (gradle/libs.versions.toml).
 // For fast work on both: -PsmartsyncPluginsDir=../smartsync-plugins (or that line in ~/.gradle/gradle.properties)

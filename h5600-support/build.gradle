@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.kapt)
+    alias(libs.plugins.hilt.android)
 }
 
 android {
@@ -27,12 +28,18 @@ android {
 
 dependencies {
     implementation(libs.gshockapi)
+    implementation(project(':ui-common'))
     implementation(libs.kotlinx.coroutines.core)
     // The history database: its rows, DAO and database class live here, so the generated Room code does too.
     api(libs.room.runtime)
     implementation(libs.room.ktx)
     kapt(libs.room.compiler)
     implementation(libs.gson)
+    // The screens' ViewModels are Hilt ViewModels; the app provides the bindings they need.
+    implementation(libs.hilt.android)
+    kapt(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
 
     implementation(libs.androidx.core.ktx)
     implementation(platform(libs.androidx.compose.bom))

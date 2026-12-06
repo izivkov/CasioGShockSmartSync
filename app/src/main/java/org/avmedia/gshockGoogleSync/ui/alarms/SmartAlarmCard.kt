@@ -30,8 +30,9 @@ import org.avmedia.gshockGoogleSync.ui.watchhealth.ChoiceDialog
 import org.avmedia.gshockGoogleSync.ui.watchhealth.TimeDialog
 import org.avmedia.gshockapi.io.SmartAlarmCodec
 
-/** The Alarms tab shows the smart alarm card only for the H5600 family (the watches with the 0x50 smart alarm). */
-fun smartAlarmShownFor(watchName: String): Boolean = org.avmedia.gshockapi.WatchInfo.isH5600Family(watchName)
+/** The Alarms tab shows the smart alarm card only for an H5600 (the watches with the 0x50 smart alarm). */
+fun smartAlarmShown(): Boolean =
+    org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features.registry.isAvailable(org.avmedia.gshockGoogleSync.h5600.H5600Feature.SMART_ALARM)
 
 data class SmartAlarmUi(val working: Boolean = false, val alarm: SmartAlarmCodec.Setting? = null, val message: String? = null)
 

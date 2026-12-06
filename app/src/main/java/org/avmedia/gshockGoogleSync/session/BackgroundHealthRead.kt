@@ -21,7 +21,7 @@ import org.avmedia.gshockGoogleSync.h5600.history.LastReadStore
 import org.avmedia.gshockGoogleSync.log.AppLog
 import org.avmedia.gshockGoogleSync.log.LogSource
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
-import org.avmedia.gshockapi.WatchInfo
+import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 import org.avmedia.gshockapi.model.StepCounterData
 
 /**
@@ -48,7 +48,7 @@ class BackgroundHealthRead @Inject constructor(
     }
 
     /** True when a background read of [address] ([name] is its Bluetooth name) may start now. */
-    fun mayStart(address: String, name: String): Boolean = reader.mayStart(address, WatchInfo.isH5600Family(name))
+    fun mayStart(address: String, name: String): Boolean = reader.mayStart(address, WatchInfoH5600Features.isH5600Name(name))
 
     /** A background attempt starts: it counts as activity and is not retried on every advertisement. */
     fun noteAttempt(address: String) {

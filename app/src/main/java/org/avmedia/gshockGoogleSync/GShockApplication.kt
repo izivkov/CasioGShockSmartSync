@@ -82,6 +82,8 @@ class GShockApplication : Application() {
         // The history database lives in the H5600 module; it asks the app which watch is current.
         org.avmedia.gshockGoogleSync.h5600.history.HistoryDb.watches = org.avmedia.gshockGoogleSync.watch.AppHistoryWatches
         org.avmedia.gshockGoogleSync.h5600.H5600Logging.log = org.avmedia.gshockGoogleSync.log.AppH5600Log
+        // A setting written from a screen: the raw cache of the plugins must not keep the old value.
+        org.avmedia.gshockGoogleSync.ui.watchhealth.WatchSettingsAccess.onWritten = { org.avmedia.gshockGoogleSync.watchvalues.RawSettings.shared.forget(it) }
         // A LifeLog transfer of an earlier connection must not store or release anything in a later one.
         org.avmedia.gshockGoogleSync.session.H5600ConnectionGuard.install(CoroutineScope(Dispatchers.Default), sessionManager)
         ActivityProvider.initialize(this)

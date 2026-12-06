@@ -49,7 +49,7 @@ object WatchVariables {
         api = api,
         features = features,
         raw = raw,
-        isH5600 = { WatchInfo.isH5600Family(WatchInfo.name) },
+        isH5600 = { org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features.isH5600Watch() },
         phoneBattery = {
             val manager = appContext.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
             manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { p -> p in 0..100 }

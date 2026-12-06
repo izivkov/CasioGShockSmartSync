@@ -92,13 +92,13 @@ class SingleSettingsPathTest {
         }
 
     @Test fun onlyTheOneIoBuildsTheCheckedWriterAndWritesChecked() {
-        val all = sources("src/main/java", "../api/src/main/java", "../plugins")
+        val all = sources("src/main/java", "../h5600-support/src/main/java", "../api/src/main/java", "../plugins")
         assertEquals(emptyList<String>(), offenders(all, "SafeSettingWrite(", setOf("RawSettingIO.kt", "SafeSettingWrite.kt")))
         assertEquals(emptyList<String>(), offenders(all, "writeChecked(GetSetMode.SET", setOf("RawSettingIO.kt")))
     }
 
     @Test fun theFaceScreenAndHomeAssistantWriteThroughTheSameAccess() {
-        val face = File("src/main/java/org/avmedia/gshockGoogleSync/ui/watchhealth/WatchFaceViewModel.kt").readText()
+        val face = File("../h5600-support/src/main/java/org/avmedia/gshockGoogleSync/ui/watchhealth/WatchFaceViewModel.kt").readText()
         // Plugins (Home Assistant's command_watch_setting) write through the hub's settings writer.
         val ha = File("src/main/java/org/avmedia/gshockGoogleSync/plugins/PluginHub.kt").readText()
         assertTrue("the face screen writes through access.update", "access.update(WatchFaceCodec.CODE" in face)

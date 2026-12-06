@@ -9,7 +9,7 @@ class AlwaysConnectedSourceTest {
     @Test
     fun appCodeDoesNotUseAnAppSideModelOverride() {
         val root = File("src/main/java")
-        val files = root.walkTopDown().filter { it.extension == "kt" }.toList()
+        val files = listOf(root, File("../h5600-support/src/main/java")).flatMap { r -> r.walkTopDown().filter { it.extension == "kt" }.toList() }
         assertTrue("sources not found from ${File(".").absolutePath}", files.isNotEmpty())
         val duplicateClassifiers = files.flatMap { f ->
             f.readLines().mapIndexedNotNull { i, line ->

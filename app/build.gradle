@@ -125,6 +125,7 @@ dependencies {
     implementation(libs.smartsync.plugin.trmnl)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
+    implementation(project(':ui-common'))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.material3)
     implementation(libs.androidx.lifecycle.livedata.ktx)

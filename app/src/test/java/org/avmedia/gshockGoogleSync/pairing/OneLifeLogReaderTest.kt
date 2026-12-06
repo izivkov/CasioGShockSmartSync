@@ -11,7 +11,8 @@ import org.junit.Test
  * One reader starts background LifeLog reads (BackgroundHealthSync); the coordinator only connects.
  */
 class OneLifeLogReaderTest {
-    private val sources = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.toList()
+    private val sources = listOf("src/main/java", "../h5600-support/src/main/java")
+        .flatMap { File(it).walkTopDown().filter { f -> f.extension == "kt" }.toList() }
 
     private fun offenders(needle: String, allowed: Set<String>): List<String> =
         sources.filter { it.name !in allowed }.flatMap { f ->

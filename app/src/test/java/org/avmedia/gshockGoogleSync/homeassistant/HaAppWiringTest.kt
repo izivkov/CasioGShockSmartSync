@@ -18,7 +18,7 @@ class HaAppWiringTest {
     @Test fun nothingOfTheRemovedFeatureIsLeft() {
         val gone = listOf("WebhookSender", "WebhookDispatcher", "WebhookWorker", "WebhooksScreen", "WebhookStorage",
             "TemplateRenderer", "R.string.webhook", "ic_webhook", "LogSource.Webhook", "Service.WEBHOOKS", "onOpenWebhooks")
-        val roots = listOf(File("src/main/java"), File("../api/src/main/java"), File("../plugins"))
+        val roots = listOf(File("src/main/java"), File("../h5600-support/src/main/java"), File("../api/src/main/java"), File("../plugins"))
         val hits = roots.flatMap { r -> r.walk().filter { it.extension == "kt" }.toList() }
             .flatMap { f -> f.readText().let { text -> gone.filter { it in text }.map { "${f.name}: $it" } } }
         assertEquals(emptyList<String>(), hits)
@@ -33,7 +33,7 @@ class HaAppWiringTest {
         assertTrue(":plugins:homeassistant" !in File("../settings.gradle").readText())
         assertTrue(":plugins:homeassistant" !in File("build.gradle").readText())
         val gone = listOf("org.avmedia.smartsync.homeassistant", "WatchSettingCommands", "legacyOn", "HaPushChannel", "HaDashboardService")
-        val hits = File("src/main/java").walk().filter { it.extension == "kt" }
+        val hits = listOf(File("src/main/java"), File("../h5600-support/src/main/java")).flatMap { r -> r.walk().filter { it.extension == "kt" }.toList() }.asSequence()
             .flatMap { f -> f.readText().let { text -> gone.filter { it in text }.map { "${f.name}: $it" } } }.toList()
         assertEquals(emptyList<String>(), hits)
     }

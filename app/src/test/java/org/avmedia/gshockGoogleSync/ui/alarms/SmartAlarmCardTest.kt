@@ -17,6 +17,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.junit.After
+import org.avmedia.gshockapi.WatchInfo
 
 /** The smart alarm lives on the Alarms tab, for the H5600 family only, and no longer in Watch health settings. */
 @RunWith(RobolectricTestRunner::class)
@@ -26,12 +28,19 @@ class SmartAlarmCardTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun theAlarmsTabHasTheSmartAlarmForTheH5600FamilyOnly() {
-        assertTrue(smartAlarmShownFor("CASIO GBX-H5600"))
-        assertTrue(smartAlarmShownFor("CASIO DW-H5600"))
-        assertFalse(smartAlarmShownFor("CASIO GW-B5600"))
-        assertFalse(smartAlarmShownFor("CASIO OCW-S7000"))
-        assertFalse(smartAlarmShownFor(""))
+    @After fun tearDown() = WatchInfo.reset()
+
+    @Test fun theAlarmsTabHasTheSmartAlarmForTheH5600ModelOnly() {
+        for (watch in listOf("CASIO GBX-H5600", "CASIO DW-H5600", "CASIO GBD-H2000")) {
+            WatchInfo.setNameAndModel(watch)
+            assertTrue(watch, smartAlarmShown())
+        }
+        for (watch in listOf("CASIO GW-B5600", "CASIO OCW-S7000")) {
+            WatchInfo.setNameAndModel(watch)
+            assertFalse(watch, smartAlarmShown())
+        }
+        WatchInfo.reset()
+        assertFalse("no watch connected", smartAlarmShown())
     }
 
     @Test fun theCardShowsTimeOnSnoozeAndWakeWindow() {

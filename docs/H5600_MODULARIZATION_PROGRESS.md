@@ -255,8 +255,74 @@ Behavior notes:
 - `AlwaysConnectedAllow` and the `CompanionDeviceCoordinator` policy stay in the app. The module sees them only through `BackgroundReadHost` (`switchedOn`, `isSwitchOn`, `sessionActive`) and `H5600BackgroundRead.mayStart`.
 - `H5600SessionGateway` from the plan is replaced by `BackgroundReadHost`; there is no other consumer of a session gateway yet.
 - A stale result of an ended connection is dropped, not recorded in history (Step 7).
-- Open: whether `GBD-H2000` (DW-H5600 model, not in the family names) should get the family entries (Step 9). It must be decided before Phase 6 replaces the model checks.
-- Open: how module screens get the app's shared UI widgets (see "Phase 5 survey").
+- The model the library resolves decides what an H5600 is, so `GBD-H2000` gets the family entries (Step 13).
+- Open: a public name-to-model lookup in `WatchInfo` for the background read (Step 13).
+- Shared UI widgets for module screens: a `:ui-common` module, package names unchanged (Step 12).
+
+### Step 12: `:ui-common` module (not yet validated)
+
+Decision (yours): option A, a small shared-widgets module, so that H5600 screens in `:h5600-support` can use the app's widgets. The app depends on the module; the module depends on nothing of the app.
+
+Moved to `ui-common/src/main/java/` with their packages unchanged (so none of the 68 importing files changed):
+
+- Widgets (`org.avmedia.gshockGoogleSync.ui.common`): `AppButton`, `AppCard`, `AppSubScreen`, `AppTimePicker`, `ButtonRow` (`ButtonData`, `ButtonsRow`), `ScreenTitle`.
+- Widgets in the default package: `AppText`, `AppTextLarge`, `AppTextExtraLarge`, `AppSwitch`.
+- The theme (`org.avmedia.gshockGoogleSync.theme`: `Color`, `Shape`, `Theme`, `Type`), because `AppSubScreen` wraps its content in `GShockSmartSyncTheme`. It had no resources and no app imports.
+
+This is exactly the closure of what the H5600 screens use, found by following references from the widgets they import. Not moved (app-specific, resources or `SessionManager`): `AppConnectionSpinner`, `AppIconFromResource`, `AppIntegerSelectionDialog`, `AppPhoneInputDialog`, `AppSnackbar`, `AppSwitchWithText`, `AppTextLink`, `AppTextVeryLarge`, `HorizontalSeparator`, `InfoButton`, `ItemList`, `ItemView`, `WatchFeature`, `WatchFeatureManager`.
+
+Resources: `AppSubScreen` and `AppTimePicker` use three strings (`ok`, `cancel`, `navigate_up`). They are copied into `ui-common/src/main/res` with every translation the app has (10 locales; `navigate_up` has no translations in the app either). The app keeps its own copies, which it uses itself; the two are identical and the app's wins when merged. The two files import the module's own `R` (`org.avmedia.gshockGoogleSync.uicommon.R`). The `PreviewButtonRow` preview used two alarm strings; it now uses plain text.
+
+Gradle: `settings.gradle` includes `:ui-common`; `app/build.gradle` depends on it; new `androidx-activity-compose` catalog entry (version 1.10.1, `BackHandler` in `AppSubScreen`; the app got it transitively before). If the app already resolves a newer activity-compose, Gradle keeps the newer one.
+
+`:h5600-support` does not depend on `:ui-common` yet; the first screen that moves adds it.
+
+Tests: none added or changed. The app's Robolectric and screenshot tests (`SubScreenBackTest`, `SmartAlarmScreenshotTest`, `ActionsScreenshotTest`) run against the module's classes and are the check.
+
+Watch for: the module is a new Compose library; `Theme.kt` uses `WindowCompat` and dynamic colors, which come from `core-ktx` and Material 3 in the module's dependencies.
+
+### Step 13: the library's model decides what an H5600 is (not yet validated)
+
+Decision (yours): the type of watch is determined by the model `WatchInfo` resolves it to, not by a list of names in the app.
+
+- `H5600WatchFacts` is one fact now, `isH5600` (the connected watch's model is `DW_H5600`). Every `H5600Feature` follows it, with an exhaustive `when` so that a new entry must be classified. The old split (family names for the settings rows and the smart alarm, model for the Health screen) is gone.
+- All four names of the library's family list (`DW-H5600`, `DW-GH5600`, `GM-H5600`, `GBX-H5600`) resolve to `DW_H5600`, so no watch loses an entry. `GBD-H2000`, which the list did not contain, now gets the Settings rows (watch face, tide, watch health, notifications, workouts) and the smart alarm, as the Health screen already treated it.
+- Call sites that asked the name list now ask `WatchInfoH5600Features`: `isH5600Watch()` (Settings rows, `PluginHub`, `WatchVariables`, plugin `Capabilities`) and `smartAlarmShown()` (Alarms tab, replaces `smartAlarmShownFor(name)`). The Health screen and `HealthViewModel` already used the model; they move with Phase 5.
+- Exception: `BackgroundHealthRead.mayStart(address, name)` decides from a device name seen in an advertisement, before any connection, when `WatchInfo.model` is not set. `WatchInfo` has no public name-to-model lookup (`resolveModel` is private), so `WatchInfoH5600Features.isH5600Name(name)` still asks the library's family list. A `GBD-H2000` is therefore not read in the background until the library gets the lookup. A test pins this gap and says so.
+
+Library change that closes the gap (in `WatchInfo.kt`, `GShockAPI`; needs a release and a version bump in `libs.versions.toml`):
+
+```kotlin
+/** True when the exact device name resolves to the DW-H5600 model; no watch needs to be connected. */
+fun isH5600(watchName: String): Boolean = resolveModel(watchName) == WatchModel.DW_H5600
+```
+
+Then `isH5600Name` becomes `WatchInfo.isH5600(watchName)`, `isH5600Family` and its name list can be removed from the library, and the gap test is updated.
+
+Tests: `H5600CapabilitiesTest` (module) is the single-fact mapping. `H5600ShadowMappingTest` (app) now checks that every DW-H5600 model watch gets every entry, other watches none, that the Settings rows, the smart alarm and the registry agree, a reconnect, and the name gap. `SmartAlarmCardTest` sets the watch through `WatchInfo` instead of passing names.
+
+### Step 14: the watch face screen moves into the module, with Hilt (not yet validated)
+
+Phase 5 starts. The first screen, and everything the watch-health screens share, moved to `h5600-support/src/main/java/` with their packages unchanged (`org.avmedia.gshockGoogleSync.ui.watchhealth` and `.watch`), so the screens still in the app compile without import changes.
+
+Moved:
+
+- `WatchFaceScreen`, `WatchFaceViewModel` (still a `@HiltViewModel`; the screen still calls `hiltViewModel()`).
+- `WatchSettingsAccess` (the one reader and checked writer of watch settings: `@Singleton @Inject constructor()`, `NOT_UNDERSTOOD`, `SettingWriteResult.text`, `SettingRequests`, `isH5600Watch()`). It is used by the watch-health ViewModels, `SmartAlarmViewModel` and `PluginHub`, which stay in the app and keep injecting it.
+- `WatchHealthWidgets` (`ValueRow`, `SwitchRow`, `ChoiceDialog`, `NumberDialog`, `TimeDialog`, `hhmm`, `WatchHealthLinks`), shared by every watch-health screen.
+- `WatchInfoH5600Features` (package `org.avmedia.gshockGoogleSync.watch`), so the module decides H5600 itself; it only needs `WatchInfo`.
+
+Seam: `WatchSettingsAccess` told the app's `RawSettings` cache to forget a code after a write. That is now `WatchSettingsAccess.onWritten` (a settable hook, default does nothing); `GShockApplication.onCreate` sets it to `RawSettings.shared.forget`. The constructor is unchanged, so `SingleSettingsPathTest` still builds `WatchSettingsAccess()`.
+
+Visibility: `WatchFaceContent` was `internal`; it is public now, because the app's Robolectric and screenshot tests call it from another module. Nothing else in the moved files was `internal` or `private` at top level.
+
+Gradle: `h5600-support` gets the Hilt plugin, `hilt-android`, `kapt(hilt-compiler)`, `hilt-navigation-compose`, `lifecycle-viewmodel-ktx` and `project(':ui-common')`. The app provides no new binding: `WatchSettingsAccess` is injectable from the module.
+
+Source-scanning tests: `SingleSettingsPathTest`, `OneLifeLogReaderTest`, `AlwaysConnectedSourceTest` and `HaAppWiringTest` read the app's sources as text; each now also scans `../h5600-support/src/main/java`, so moved code stays covered. `SingleSettingsPathTest` reads `WatchFaceViewModel.kt` from its new path. The module has no match for any of their needles today.
+
+Still in the app, in `ui/watchhealth`: `TideScreen`/`TideViewModel` (uses `LocalDataStorage`), `NotificationSettings*`, `WatchHealthSettings*`, `WorkoutSettings*`, `ProfileSection`, `BodyUnits`. They use only what moved plus `LocalDataStorage` and the library, so each can follow.
+
+Watch for: this is the first Hilt code in the module. If the app fails with a missing binding or a duplicate, check that the Hilt plugin is applied to `h5600-support` and that the app's `hilt-compiler` and the module's agree on the version. Not tested here: the screens' behavior is unchanged, and `SubScreenBackTest`, `WatchFacesPerModelUiTest` and `MainScreensUiTest` (Robolectric) are the check.
 
 ## Modified Files
 
@@ -317,7 +383,7 @@ First agent action:
 2. If it succeeds, run:
 
 ```bash
-./gradlew --no-daemon --max-workers=2 :app:testGithubDebugUnitTest
+./gradl --no-daemon --max-workers=2 :app:testGithubDebugUnitTest
 ```
 
 3. Confirm no old `H5600Session` package references remain.
@@ -337,10 +403,9 @@ Order that follows from this: shared widgets first, then `ui/watchhealth`, then 
 
 ## Next Extraction Slice
 
-1. Decide how module screens get the shared widgets (a `:ui-common` module with the package unchanged, or a host-provided widget interface). Nothing in Phase 5 can start before this.
-2. Phase 5: `ui/watchhealth` screens one at a time (watch face first), then the history screens, then the Health screen.
-3. Phase 6: the call sites ask the registry (Step 9) instead of checking the model; the `GBD-H2000` question first; the build-time switch then.
-4. Phase 7: plugin exposure through normalized values.
+1. Phase 5: the rest of `ui/watchhealth` one screen at a time (watch face is done), then the history screens, then the Health screen.
+2. Phase 6: the call sites ask the registry (Step 9) instead of checking the model; the `GBD-H2000` question first; the build-time switch then.
+3. Phase 7: plugin exposure through normalized values.
 
 Do not move UI, settings, or watch-health screens before the real-watch checks in plan section 18 pass for what is already moved.
 

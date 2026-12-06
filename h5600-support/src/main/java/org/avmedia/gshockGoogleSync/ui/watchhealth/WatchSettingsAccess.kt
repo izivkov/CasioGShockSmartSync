@@ -3,9 +3,7 @@ package org.avmedia.gshockGoogleSync.ui.watchhealth
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.avmedia.gshockGoogleSync.h5600.H5600Session
-import org.avmedia.gshockGoogleSync.watchvalues.RawSettings
-import org.avmedia.gshockGoogleSync.watchvalues.WatchDecoders
-import org.avmedia.gshockapi.WatchInfo
+import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 import org.avmedia.gshockapi.casio.ConnectionKeepAlive
 import org.avmedia.gshockapi.io.ActivityItemCodec
 import org.avmedia.gshockapi.io.H5600HealthIO
@@ -14,8 +12,8 @@ import org.avmedia.gshockapi.io.SafeSettingWrite
 import org.avmedia.gshockapi.io.SettingWriteResult
 import org.avmedia.gshockapi.io.TideSettingCodec
 
-/** True when the connected watch is of the DW-H5600 family (the one whose settings these screens know). */
-fun isH5600Watch(): Boolean = WatchInfo.isH5600Family(WatchInfo.name)
+/** True when the connected watch is a DW-H5600 (the library resolves it to that model): the one whose settings these screens know. */
+fun isH5600Watch(): Boolean = WatchInfoH5600Features.isH5600Watch()
 
 /** What a screen says when the watch's answer is not in the layout the app knows (the bytes are in the App log). */
 const val NOT_UNDERSTOOD = "The watch's answer is not in the layout the app knows. The App log has the details."
@@ -139,12 +137,16 @@ class WatchSettingsAccess @Inject constructor() {
     ): SettingWriteResult {
         if (isBusy) return SettingWriteResult.Failed("The watch is sending health data. Try again in a minute.")
         val result = RawSettingIO.withLock(code) { writer.update(code, touched, expectedBack = expectedBack, matches = matches, change = change) }
-        if (result == SettingWriteResult.Done || result == SettingWriteResult.Written) RawSettings.shared.forget(code)
+        if (result == SettingWriteResult.Done || result == SettingWriteResult.Written) onWritten(code)
         return result
     }
 
-    private companion object {
-        val REPLY_TIMEOUT_MS = RawSettingIO.READ_TIMEOUT_MS
+    companion object {
+        /** Told when a setting was written, so that a reader that cached it (the raw cache of the plugins) forgets it. The app sets it. */
+        @Volatile
+        var onWritten: (code: Int) -> Unit = {}
+
+        private val REPLY_TIMEOUT_MS = RawSettingIO.READ_TIMEOUT_MS
     }
 }
 
