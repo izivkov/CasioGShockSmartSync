@@ -249,6 +249,15 @@ Behavior notes:
 - `H5600Logging.log` is silent by default, so a test or tool that does not install it logs nothing instead of failing.
 - `WorkoutStore.onDownloaded` (the Home Assistant push) is still wired by `PluginHub`.
 
+## Decisions
+
+- Room (`HistoryDb`, `HistoryDao`, the stores) lives in `:h5600-support` (Step 10, Step 11).
+- `AlwaysConnectedAllow` and the `CompanionDeviceCoordinator` policy stay in the app. The module sees them only through `BackgroundReadHost` (`switchedOn`, `isSwitchOn`, `sessionActive`) and `H5600BackgroundRead.mayStart`.
+- `H5600SessionGateway` from the plan is replaced by `BackgroundReadHost`; there is no other consumer of a session gateway yet.
+- A stale result of an ended connection is dropped, not recorded in history (Step 7).
+- Open: whether `GBD-H2000` (DW-H5600 model, not in the family names) should get the family entries (Step 9). It must be decided before Phase 6 replaces the model checks.
+- Open: how module screens get the app's shared UI widgets (see "Phase 5 survey").
+
 ## Modified Files
 
 Source and Gradle files currently changed:
@@ -314,13 +323,23 @@ First agent action:
 3. Confirm no old `H5600Session` package references remain.
 4. Commit the module shell and session move as one implementation commit only after validation passes.
 
+## Phase 5 survey
+
+Measured on the current branch, before any screen moves.
+
+- `ui/common` is 24 files, 1,195 lines, imported by 68 app files. Six of its files are in the default package (`AppText*`, `AppSwitch`, `AppTextLink`). It depends on 9 app string and drawable resources, on `GShockSmartSyncTheme`, and (one file) on `SessionManager`.
+- The H5600 UI groups import `ui.common` in 17 files (`ui/watchhealth` 6, `ui/health` 8, `ui/health/history` 2, `SmartAlarmCard` 1).
+- `ui/watchhealth` (14 files, about 1,700 lines) uses no `R.*` resource at all (its strings are in the code) and few app imports: `ui.common` widgets, `WatchSettingsAccess`, `RawSettings`, `WatchDecoders`, `LocalDataStorage`.
+- `ui/health` and `ui/health/history` use 26 distinct string resources, which would have to move into the module with their translations.
+- Every H5600 screen reads colors and typography from `MaterialTheme`, so the theme can stay in the app.
+
+Order that follows from this: shared widgets first, then `ui/watchhealth`, then the history screens, then the main Health screen last (it carries the resources).
+
 ## Next Extraction Slice
 
-Phase 3 and the session part of Phase 4 are done. What is left before the UI:
-
-1. `AlwaysConnectedAllow` and the `CompanionDeviceCoordinator` policy (which watch may start a background read, when the person's switch takes over): decide what stays in the app. `BackgroundReadHost` already hides them from the module.
-2. Phase 6: the call sites ask the registry (Step 9) instead of checking the model. The `GBD-H2000` question comes first. Add the build-time switch then.
-3. Phase 5: ViewModels and Compose screens (`ui/health`, `ui/health/history`, `ui/watchhealth`), then the watch-specific entries in alarms and settings.
+1. Decide how module screens get the shared widgets (a `:ui-common` module with the package unchanged, or a host-provided widget interface). Nothing in Phase 5 can start before this.
+2. Phase 5: `ui/watchhealth` screens one at a time (watch face first), then the history screens, then the Health screen.
+3. Phase 6: the call sites ask the registry (Step 9) instead of checking the model; the `GBD-H2000` question first; the build-time switch then.
 4. Phase 7: plugin exposure through normalized values.
 
 Do not move UI, settings, or watch-health screens before the real-watch checks in plan section 18 pass for what is already moved.
