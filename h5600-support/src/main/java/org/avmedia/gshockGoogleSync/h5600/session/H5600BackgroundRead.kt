@@ -26,7 +26,7 @@ class H5600BackgroundRead(
     /** A connection of any watch, at its start and at its end, is activity. */
     fun noteActivity() = policy.touch()
 
-    /** True when a background read of [address] may start now. [isH5600]: the watch's name is an H5600 family name. */
+    /** True when a background read of [address] may start now. [isH5600]: the watch the name belongs to is an H5600, by its model. */
     fun mayStart(address: String, isH5600: Boolean): Boolean {
         val normalized = address.uppercase()
         return policy.mayStart(
