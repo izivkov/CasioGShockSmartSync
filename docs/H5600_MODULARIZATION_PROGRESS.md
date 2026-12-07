@@ -377,6 +377,24 @@ Not moved on purpose: `HealthLogShare` (the app log's export helper, used by `Ap
 
 What is left of H5600 in `ui/health` is the H5600 branching inside the generic host: `HealthViewModel` (41 mentions: the LifeLog read, the H5600 average profile, the watch goal) and `HealthScreen` (the model checks for the history sections and the profile button). That is Phase 6 work (the call sites ask the registry), and it needs the ViewModel split before the registry can replace the checks.
 
+### Step 19: the H5600 part of the Health ViewModel moves, the Health screen stays (not yet validated)
+
+The Health screen, `HealthViewModel`, `StepCounterView`, `ProfileDialog` and `ExerciseProfileCard` stay in the app: they serve every watch that counts steps, the ABL-100 first. This step only takes the H5600 data and logic out of the ViewModel.
+
+Tests first (`HealthViewModelTest`, app, Robolectric, 9 tests; no production change): they pin what the ViewModel does for each kind of watch. ABL-100: it reads its steps when the screen opens, shows the steps of this connection without reading again, polls every five minutes while shown, does not read when the step counter feature is unsupported, reads its exercise profile from the watch. DW-H5600: it never reads the watch from the screen (no `getStepCount`, no `getExerciseProfile`, no poll), shows what the connection delivered (with the goal from the watch), shows nothing new when nothing was delivered, and has a fixed average profile that cannot be saved.
+
+The split: new `H5600Health` in the module with `averageProfile`, `sessionData()` (`H5600Session.data`) and `storedDay(context)` (the last stored day from the history database, failures logged through `H5600Logging`). `HealthViewModel` calls them in the places where it used `H5600Session.data`, the private average-profile constant and the inline database read. The branching stays in the ViewModel as `isDwH5600()` (its text is checked by `HealthOpenReadTest`, `StepSessionTest` and `BackgroundHealthReadWiringTest`), and it already asks the registry. A watch that is not an H5600 reaches none of the new code.
+
+`H5600HealthTest` (app, Robolectric, 5 tests): the average profile, session data, no stored day when nothing is stored, the last stored day with its steps, an unreadable database gives no day and no crash.
+
+Also in this step (found in your push):
+
+- `h5600-support` still depended on the JitPack `libs.gshockapi` while the app uses `project(':api')`: two copies of `org.avmedia.gshockapi` on the classpath. It uses `project(':api')` now.
+- `WatchInfo.isH5600(watchName)` is new in `api` (`resolveModel(name) == DW_H5600`; pure, needs no connection). The background read's `mayStart` decides from an advertised name through it, so a `GBD-H2000` is read in the background like the other DW-H5600 models. The family name list and `isH5600Family` stay in `api` unused by the app. The module's `isH5600Family` parameters are renamed `isH5600`.
+- Phase 6 call sites: you already moved `Capabilities`, `PluginHub`, `HealthScreen`, `HealthViewModel`, `SettingsScreen` and `WatchVariables` to the registry.
+
+What is left of Phase 6: the build-time switch.
+
 ## Modified Files
 
 Source and Gradle files currently changed:

@@ -1,6 +1,6 @@
 package org.avmedia.gshockGoogleSync.ui.health
 
-import org.avmedia.gshockGoogleSync.h5600.H5600Session
+import org.avmedia.gshockGoogleSync.h5600.H5600Health
 
 import org.avmedia.gshockGoogleSync.log.AppLog
 import org.avmedia.gshockGoogleSync.log.LogSource
@@ -42,10 +42,6 @@ private val STEP_POLL_INTERVAL = 5.minutes
 private val STEP_FETCH_TIMEOUT = 12.seconds
 // A DW-H5600 LifeLog transfer takes 30 to 100 seconds, so it needs a longer timeout and a
 // slower poll than the ABL-100 step read. Keep this above the API's 10-second step-read timeout.
-// The DW-H5600 does not use the ABL-100 exercise profile. These average values stand in until
-// the watch's own profile is decoded. The step goal comes from the watch, not from this profile.
-private val H5600_AVERAGE_PROFILE = ExerciseProfile(stepGoal = 8000, height = 170, weight = 70)
-
 // The exercise profile is read after the steps, and must not hold up the screen.
 private val PROFILE_READ_TIMEOUT = 10.seconds
 private val IMPERIAL_COUNTRIES = setOf("US", "CA")
@@ -151,10 +147,7 @@ class HealthViewModel @Inject constructor(
     private fun showStoredHistory() {
         if (!isDwH5600()) return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val stored = runCatching {
-                val dao = org.avmedia.gshockGoogleSync.h5600.history.HistoryDb.get(appContext).dao()
-                org.avmedia.gshockGoogleSync.h5600.history.StoredHealth.stepData(dao.allDays(), org.avmedia.gshockGoogleSync.h5600.history.LastReadStore.load(appContext), hrOfDay = { dao.hrSlotsOf(it) }) { dao.hoursOf(it) }
-            }.onFailure { Timber.w(it, "Health: reading the stored history failed"); AppLog.failure(LogSource.Health, "Reading the stored history failed", it) }.getOrNull() ?: return@launch
+            val stored = H5600Health.storedDay(appContext) ?: return@launch
             _state.update { current ->
                 if (current.stepCounterData.h5600 != null) current
                 else current.copy(stepCounterData = stored, lifeLogLoading = false).withStepMetrics(stored).withWatchGoal(stored)
@@ -178,7 +171,7 @@ class HealthViewModel @Inject constructor(
     }
 
     suspend fun readExerciseProfile(): ExerciseProfile? =
-        if (isDwH5600()) H5600_AVERAGE_PROFILE
+        if (isDwH5600()) H5600Health.averageProfile
         else runCatching { api.getExerciseProfile() }.getOrNull()
 
     suspend fun saveExerciseProfile(profile: ExerciseProfile): Boolean =
@@ -252,7 +245,7 @@ class HealthViewModel @Inject constructor(
         if (WatchInfo.hasStepCounterMock) return generateMockStepData()
         if (!isDwH5600()) return readSteps(force)
         // DW-H5600: the LifeLog is read in the background only (BackgroundHealthRead); nothing here goes to the watch.
-        return H5600Session.data ?: StepCounterData.unavailable()
+        return H5600Health.sessionData() ?: StepCounterData.unavailable()
     }
 
     /**
@@ -280,7 +273,7 @@ class HealthViewModel @Inject constructor(
         val supported = WatchInfo.hasStepCounter && watchFeatureManager.isFeatureSupported(FEATURE_STEP_COUNTER)
         if (!supported) return
         if (isDwH5600()) {
-            H5600Session.data?.let { showSessionData(it) }
+            H5600Health.sessionData()?.let { showSessionData(it) }
             return
         }
         // The steps of this connection are shown at once; the read below (not within a minute of the last) refreshes them.
@@ -307,7 +300,7 @@ class HealthViewModel @Inject constructor(
         Timber.i("Health: step refresh requested (running=${stepFetchJob?.isActive == true}, dwH5600=${isDwH5600()})")
         if (isDwH5600()) {
             // No transfer from here: the LifeLog comes in the background. Show what is in hand.
-            H5600Session.data?.let { showSessionData(it) }
+            H5600Health.sessionData()?.let { showSessionData(it) }
             return
         }
         if (stepFetchJob?.isActive == true) {
