@@ -354,7 +354,7 @@ class HealthViewModel @Inject constructor(
         }
     }
 
-    private fun isDwH5600(): Boolean = WatchInfo.model == WatchInfo.WatchModel.DW_H5600
+    private fun isDwH5600(): Boolean = org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features.registry.isAvailable(org.avmedia.gshockGoogleSync.h5600.H5600Feature.HEALTH)
 
     private fun startStepCounterPolling() {
         stepPollJob?.cancel()

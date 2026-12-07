@@ -8,7 +8,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
-import org.avmedia.gshockapi.WatchInfo
+import org.avmedia.gshockGoogleSync.h5600.H5600Feature
+import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -44,7 +45,7 @@ fun HealthScreen() {
     val healthViewModel: HealthViewModel = hiltViewModel()
     val state by healthViewModel.state.collectAsState()
     // DW-H5600: until its LifeLog arrives, show only the loading message
-    val waitingForLifeLog = WatchInfo.model == WatchInfo.WatchModel.DW_H5600 &&
+    val waitingForLifeLog = WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH) &&
             state.stepCounterData.h5600 == null && state.lifeLogLoading
 
     // Every open shows the stored day at once and starts one read by itself (none within a minute of the last).
@@ -108,7 +109,7 @@ fun HealthScreen() {
                         )
 
                         // Week and month charts, calendar and export of what the watch has delivered so far
-                        if (WatchInfo.model == WatchInfo.WatchModel.DW_H5600) {
+                        if (WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH)) {
                             org.avmedia.gshockGoogleSync.ui.health.history.HistorySection(Modifier.fillMaxWidth())
                             org.avmedia.gshockGoogleSync.ui.health.history.WorkoutsSection(Modifier.fillMaxWidth())
                         }
@@ -117,7 +118,7 @@ fun HealthScreen() {
                     }
 
                     // Profile button anchored to the bottom of the screen
-                    if (WatchInfo.model != WatchInfo.WatchModel.DW_H5600) {
+                    if (!WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH)) {
                         ButtonsRow(
                             buttons = listOf(
                                 ButtonData(
@@ -142,7 +143,7 @@ fun HealthScreen() {
     }
 
     // Exercise profile dialog — shown when user taps the Profile button
-    if (showProfileDialog && WatchInfo.model != WatchInfo.WatchModel.DW_H5600) {
+    if (showProfileDialog && !WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH)) {
         ProfileDialog(
             onDismiss = { showProfileDialog = false }
         )

@@ -1,5 +1,7 @@
 package org.avmedia.gshockGoogleSync.plugins
 
+import org.avmedia.gshockGoogleSync.h5600.H5600Feature
+import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 import org.avmedia.smartsync.plugin.api.Capability
 
 /** What a watch model has, from the library's model table, as the plugin interface names it. Android-free. */
@@ -38,7 +40,7 @@ object Capabilities {
         val w = org.avmedia.gshockapi.WatchInfo
         return of(
             Model(
-                healthFamily = org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features.isH5600Watch(),
+                healthFamily = WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH),
                 alwaysConnected = runCatching { w.alwaysConnected }.getOrDefault(false),
                 notifications = notifications,
                 battery = w.hasBatteryLevel, temperature = w.hasTemperature, stepCounter = w.hasStepCounter,

@@ -30,8 +30,9 @@ import org.avmedia.gshockGoogleSync.ui.common.InfoButton
 import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
 import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
 import org.avmedia.gshockGoogleSync.ui.common.WatchFeature
+import org.avmedia.gshockGoogleSync.h5600.H5600Feature
+import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 import org.avmedia.gshockGoogleSync.ui.watchhealth.WatchHealthLinks
-import org.avmedia.gshockGoogleSync.ui.watchhealth.isH5600Watch
 import org.avmedia.gshockGoogleSync.utils.Utils
 
 @SuppressLint("MutableCollectionMutableState")
@@ -81,7 +82,7 @@ fun SettingsList(
 
     Column {
         // The watch face and the health settings of the DW-H5600 family open from the top of Settings.
-        if (isH5600Watch()) WatchHealthLinks(onOpenWatchFace, onOpenWatchHealth, onOpenNotifications, onOpenWorkouts, onOpenTide)
+        if (WatchInfoH5600Features.registry.isAvailable(H5600Feature.WATCH_HEALTH_SETTINGS)) WatchHealthLinks(onOpenWatchFace, onOpenWatchHealth, onOpenNotifications, onOpenWorkouts, onOpenTide)
         WatchFeature(id = "locale_card") {
             Locale(settingsViewModel::onSettingUpdated)
         }

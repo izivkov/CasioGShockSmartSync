@@ -23,7 +23,9 @@ import org.avmedia.gshockGoogleSync.session.ConnectionCause
 import org.avmedia.gshockGoogleSync.session.SessionManager
 import org.avmedia.gshockGoogleSync.session.SessionPhase
 import org.avmedia.gshockGoogleSync.ui.common.IWatchFeatureManager
+import org.avmedia.gshockGoogleSync.h5600.H5600Feature
 import org.avmedia.gshockGoogleSync.h5600.H5600Session
+import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 import org.avmedia.gshockGoogleSync.ui.time.HomeSnapshotStore
 import org.avmedia.gshockGoogleSync.ui.watchhealth.WatchSettingsAccess
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
@@ -475,7 +477,7 @@ class PluginHub @Inject constructor(
         ready = {
             HostSettingsWriter.linkReady(
                 connected = runCatching { api.isConnected() }.getOrDefault(false),
-                h5600Family = org.avmedia.gshockGoogleSync.ui.watchhealth.isH5600Watch(),
+                h5600Family = WatchInfoH5600Features.registry.isAvailable(H5600Feature.WATCH_HEALTH_SETTINGS),
                 setupDone = org.avmedia.gshockapi.casio.ConnectionSetup.watchSetupDone,
             )
         },

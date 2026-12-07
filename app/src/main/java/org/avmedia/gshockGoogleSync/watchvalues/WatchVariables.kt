@@ -12,7 +12,9 @@ import org.avmedia.gshockapi.IGShockAPI
 import org.avmedia.gshockapi.model.StepCounterData
 import org.avmedia.gshockGoogleSync.h5600.history.WorkoutRow
 import org.avmedia.gshockGoogleSync.h5600.history.WorkoutStore
+import org.avmedia.gshockGoogleSync.h5600.H5600Feature
 import org.avmedia.gshockGoogleSync.h5600.H5600Session
+import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 import org.avmedia.gshockGoogleSync.ui.common.IWatchFeatureManager
 import org.avmedia.gshockapi.WatchInfo
 import org.avmedia.gshockapi.io.IO
@@ -49,7 +51,7 @@ object WatchVariables {
         api = api,
         features = features,
         raw = raw,
-        isH5600 = { org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features.isH5600Watch() },
+        isH5600 = { WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH) },
         phoneBattery = {
             val manager = appContext.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
             manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { p -> p in 0..100 }
