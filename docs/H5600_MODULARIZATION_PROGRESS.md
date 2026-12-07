@@ -347,6 +347,22 @@ The one app dependency was `LocalDataStorage` (the names of the three own tide p
 
 Tests: `LocalTideNameStoreTest` (app, Robolectric, 4 tests): the keys are those of earlier versions, an unnamed point has an empty name, a name stored by an earlier version is found, a saved name lands under the old key. `TideScreenTest`, `TideScreenshotTest` and `SubScreenBackTest` still cover the screen.
 
+### Step 17: the history and workout screens move (not yet validated)
+
+Moved to `h5600-support/.../ui/health/history/` (package unchanged), all 12 files: the history section (`HistorySection`, `HistoryContent`, `HistoryViewModel`, `HistoryModels`, `HistoryShare`), the workouts section (`WorkoutsSection`, `WorkoutsContent`, `WorkoutsViewModel`, `WorkoutModels`, `WorkoutShare`) and the charts (`HistoryChart`, `ChartAxes`).
+
+None of them imports anything from the app, uses a string resource, or depends on the rest of `ui/health`; the reverse holds: `StepCounterView` and `HeartRateDay` (still in the app) draw with `HistoryChart`, `ChartKind`, `ChartSeries`, `ChartLabels` and `ChartMark`, which are public. The two ViewModels are `@HiltViewModel`s like the watch-health ones, so `HealthScreen` still calls `HistorySection()` and `WorkoutsSection()` unchanged.
+
+Visibility: `summary(...)` (the chart caption text) was `internal`; it is public now because `HistorySeriesTest` calls it from the app. The other `internal` functions (`niceStep`, `chartScale`, `chartTicks`, `tickText`, `paceText`, `chartFraction`, `chartRange`, `dayLines`, `nightLines`, `HistoryShare`, `WorkoutText`, `WorkoutShare`) are used only inside the group and stay internal.
+
+`HistoryShare` and `WorkoutShare` create the share URI with the app's file provider (`"${context.packageName}.healthlog"`, declared in the app manifest with `res/xml/health_log_paths.xml`); that works from module code at run time because the authority is built from the package name. The manifest and the paths file stay in the app.
+
+Also removed: the comment-only `app/.../ui/common/InfoButton.kt` left behind when `InfoButton` moved into `:ui-common`.
+
+Tests are unchanged and are the check: `HistoryScreenshotTest`, `WorkoutsScreenshotTest`, `HistorySeriesTest`, `BodyLinesTest`.
+
+What is left of Phase 5 is the Health screen itself (`ui/health`: `HealthScreen`, `HealthViewModel`, `StepCounterView`, `HeartRateDay`, `BodyLines`, `DwH5600LifeLogCard`, `ExerciseProfileCard`, `ProfileDialog`, `HealthLogShare`, `HealthOpenRead`, `StepSession`). It is generic as well as H5600: it shows the step counter of the other watches too, and it carries the string resources. That needs its own look before it moves.
+
 ## Modified Files
 
 Source and Gradle files currently changed:
@@ -426,7 +442,7 @@ Order that follows from this: shared widgets first, then `ui/watchhealth`, then 
 
 ## Next Extraction Slice
 
-1. Phase 5: `ui/watchhealth` is done. Next the history screens (`ui/health/history`), then the main Health screen.
+1. Phase 5: `ui/watchhealth` and `ui/health/history` are done. Next the Health screen itself (`ui/health`), which is generic as well as H5600.
 2. Phase 6: the call sites ask the registry (Step 9) instead of checking the model; the `GBD-H2000` question first; the build-time switch then.
 3. Phase 7: plugin exposure through normalized values.
 

@@ -89,7 +89,7 @@ fun HistoryContent(ui: HistoryUi, events: HistoryEvents, modifier: Modifier = Mo
 }
 
 /** "6 420 steps average" or "no data": the average of the days that have a value. */
-internal fun summary(values: List<Float?>, unit: String, decimals: Int = 0): String {
+fun summary(values: List<Float?>, unit: String, decimals: Int = 0): String {
     val v = values.filterNotNull()
     if (v.isEmpty()) return "no data"
     val avg = v.average()
