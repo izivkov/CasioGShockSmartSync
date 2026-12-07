@@ -32,7 +32,7 @@ object StoredHealth {
                 cycleSeconds = 0,
                 sittingSeconds = 0,
                 otherSeconds = 0,
-                unnamedSeconds = day.stillSec ?: 0,
+                stillSeconds = day.stillSec ?: 0,
                 activeSeconds = (day.activeMin ?: 0) * 60,
             )
         } else null

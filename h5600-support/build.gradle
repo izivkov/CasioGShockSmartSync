@@ -28,7 +28,9 @@ android {
 
 dependencies {
     // The library is a module of this repository now, as it is for the app: one copy of org.avmedia.gshockapi on the classpath.
+
     implementation project(':api')
+
     implementation(project(':ui-common'))
     implementation(libs.kotlinx.coroutines.core)
     // The history database: its rows, DAO and database class live here, so the generated Room code does too.
