@@ -22,11 +22,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import org.avmedia.gshockGoogleSync.R
+import org.avmedia.gshockGoogleSync.h5600.R
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import AppTextLarge
 import org.avmedia.gshockapi.io.H5600HealthIO
+import org.avmedia.gshockapi.model.StepCounterData
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -39,17 +39,16 @@ private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d 
  */
 @Composable
 fun DwH5600LifeLogCard(
+    data: StepCounterData,
+    lifeLogLoading: Boolean,
     modifier: Modifier = Modifier,
-    healthViewModel: HealthViewModel = hiltViewModel(),
 ) {
-    val state by healthViewModel.state.collectAsState()
     val status by H5600HealthIO.status.collectAsState()
-    val data = state.stepCounterData
     val health = data.h5600
 
     if (health == null) {
         val error = H5600HealthIO.lastError
-        if (state.lifeLogLoading) {
+        if (lifeLogLoading) {
             LoadingCard(status, modifier)
         } else if (error != null) {
             MessageCard(error, modifier)

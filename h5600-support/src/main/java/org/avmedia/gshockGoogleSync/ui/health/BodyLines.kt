@@ -8,7 +8,7 @@ import org.avmedia.gshockapi.model.BodyReadings
  * The Health screen lines for blood oxygen (0x59), cardio load (0x65 today, else the newest 0x5B day) and breathing exercises
  * (0x58). A line only where the watch sent a value; no lines = no card. Pure.
  */
-internal object BodyLines {
+object BodyLines {
     private val AT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.getDefault())
 
     fun lines(body: BodyReadings?): List<Pair<String, String>> {

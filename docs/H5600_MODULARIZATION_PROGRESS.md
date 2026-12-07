@@ -363,6 +363,20 @@ Tests are unchanged and are the check: `HistoryScreenshotTest`, `WorkoutsScreens
 
 What is left of Phase 5 is the Health screen itself (`ui/health`: `HealthScreen`, `HealthViewModel`, `StepCounterView`, `HeartRateDay`, `BodyLines`, `DwH5600LifeLogCard`, `ExerciseProfileCard`, `ProfileDialog`, `HealthLogShare`, `HealthOpenRead`, `StepSession`). It is generic as well as H5600: it shows the step counter of the other watches too, and it carries the string resources. That needs its own look before it moves.
 
+### Step 18: the DW-H5600 LifeLog card moves, with its strings (not yet validated)
+
+Correction to the Step 17 note: `ExerciseProfileCard` and `ProfileDialog` are not H5600 pieces. They have no H5600 code and `HealthScreen` shows `ProfileDialog` only when the model is not `DW_H5600`; they serve the other watches' exercise profile and stay in the app with the generic Health host (`HealthScreen`, `HealthViewModel`, `StepCounterView`, `HealthOpenRead`, `StepSession`, `HealthLogShare`).
+
+Moved to `h5600-support/.../ui/health/` (package unchanged): `DwH5600LifeLogCard`, `HeartRateDay` (`HeartRateDayChart`) and `BodyLines`.
+
+The card used to take the generic `HealthViewModel` and read two things from its state. It is now stateless: `DwH5600LifeLogCard(data: StepCounterData, lifeLogLoading: Boolean, modifier)`, and `HealthScreen` passes `state.stepCounterData` and `state.lifeLogLoading`. It still shows nothing for a watch without a LifeLog (the same `data.h5600 == null` rule), so `HealthScreen` still calls it for every watch. `BodyLines` was `internal`; it is public because `BodyLinesTest` calls it from the app.
+
+Strings: the card's 14 strings (`activity_summary`, `card_activity`, `card_heart_rate`, `card_status`, `energy_estimate`, `heart_rate_day`, `heart_rate_recent`, `lifelog_status`, `loading_lifelog`, `new_data_waiting`, `resting_heart_rate`, `synced_at`, `up_to_date`, `workouts_status`) were used by nothing else, existed only in the default locale (no translations), and moved from `app/src/main/res/values/strings.xml` to `h5600-support/src/main/res/values/strings.xml`. The card imports the module's own `R` (`org.avmedia.gshockGoogleSync.h5600.R`). Unlike the three strings of Step 12 they are not duplicated in the app, so there is no second copy to drift.
+
+Not moved on purpose: `HealthLogShare` (the app log's export helper, used by `AppLogScreen` and `GShockApplication`).
+
+What is left of H5600 in `ui/health` is the H5600 branching inside the generic host: `HealthViewModel` (41 mentions: the LifeLog read, the H5600 average profile, the watch goal) and `HealthScreen` (the model checks for the history sections and the profile button). That is Phase 6 work (the call sites ask the registry), and it needs the ViewModel split before the registry can replace the checks.
+
 ## Modified Files
 
 Source and Gradle files currently changed:
@@ -442,7 +456,7 @@ Order that follows from this: shared widgets first, then `ui/watchhealth`, then 
 
 ## Next Extraction Slice
 
-1. Phase 5: `ui/watchhealth` and `ui/health/history` are done. Next the Health screen itself (`ui/health`), which is generic as well as H5600.
+1. Phase 5 is done: the watch-health screens, the history screens and the LifeLog card are in the module. The Health host stays in the app.
 2. Phase 6: the call sites ask the registry (Step 9) instead of checking the model; the `GBD-H2000` question first; the build-time switch then.
 3. Phase 7: plugin exposure through normalized values.
 

@@ -102,8 +102,9 @@ fun HealthScreen() {
 
                         // DW-H5600 LifeLog details (nothing is shown for other watches)
                         DwH5600LifeLogCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            healthViewModel = healthViewModel
+                            data = state.stepCounterData,
+                            lifeLogLoading = state.lifeLogLoading,
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         // Week and month charts, calendar and export of what the watch has delivered so far
