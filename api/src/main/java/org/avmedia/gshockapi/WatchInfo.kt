@@ -773,6 +773,12 @@ data object WatchInfo {
     @RequiresApi(Build.VERSION_CODES.O)
     fun showsAppNotificationsNow(serviceFound: Boolean?): Boolean = (serviceFound ?: true) && hasAppNotifications
 
+    /**
+     * True when the exact device name resolves to the DW-H5600 model (DW-H5600, DW-GH5600, GM-H5600, GBX-H5600, GBD-H2000, ...).
+     * Pure: no watch needs to be connected, so a name seen in an advertisement can be asked about before the connection.
+     */
+    fun isH5600(watchName: String): Boolean = resolveModel(watchName) == WatchModel.DW_H5600
+
     private val h5600FamilyNames = setOf("DW-H5600", "DW-GH5600", "GM-H5600", "GBX-H5600")
 
     /** True when [watchName] is one of the exact H5600-family models supported by the app. */

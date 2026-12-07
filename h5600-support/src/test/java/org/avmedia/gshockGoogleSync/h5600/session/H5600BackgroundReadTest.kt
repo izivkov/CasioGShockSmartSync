@@ -198,48 +198,48 @@ class H5600BackgroundReadTest {
 
     @Test fun aWatchWithNothingStoredMayStartItsFirstReadAtOnce() {
         activity.lastMs = System.currentTimeMillis() // the app was just in use
-        assertTrue(reader.mayStart(address, isH5600Family = true))
+        assertTrue(reader.mayStart(address, isH5600 = true))
     }
 
     @Test fun theFirstAttemptIsNotRepeatedOnEveryAdvertisement() {
         activity.lastMs = System.currentTimeMillis()
         reader.noteAttempt(address)
         assertEquals("the attempt is remembered in upper case", setOf(address), host.attempted)
-        assertFalse("not quiet for ten minutes yet", reader.mayStart(address, isH5600Family = true))
+        assertFalse("not quiet for ten minutes yet", reader.mayStart(address, isH5600 = true))
     }
 
     @Test fun aWatchWithAStoredReadWaitsForTheQuietPeriod() {
         host.stored += address
         activity.lastMs = System.currentTimeMillis()
-        assertFalse(reader.mayStart(address, isH5600Family = true))
+        assertFalse(reader.mayStart(address, isH5600 = true))
         activity.lastMs = System.currentTimeMillis() - BackgroundReadPolicy.QUIET_MS - 1
-        assertTrue(reader.mayStart(address, isH5600Family = true))
+        assertTrue(reader.mayStart(address, isH5600 = true))
     }
 
     @Test fun noBackgroundReadForOtherWatchesOrWhileTheSwitchIsOnOrASessionIsActiveOrBusy() {
-        assertFalse("not an H5600 family watch", reader.mayStart(address, isH5600Family = false))
+        assertFalse("not an H5600", reader.mayStart(address, isH5600 = false))
 
         host.switchedOn.value = setOf(address)
-        assertFalse("the person allows the connection", reader.mayStart(address, isH5600Family = true))
+        assertFalse("the person allows the connection", reader.mayStart(address, isH5600 = true))
         host.switchedOn.value = emptySet()
 
         host.sessionActive = true
-        assertFalse("a watch is connected", reader.mayStart(address, isH5600Family = true))
+        assertFalse("a watch is connected", reader.mayStart(address, isH5600 = true))
         host.sessionActive = false
 
         val running = H5600Session.begin()
-        assertFalse("a transfer runs", reader.mayStart(address, isH5600Family = true))
+        assertFalse("a transfer runs", reader.mayStart(address, isH5600 = true))
         H5600Session.end(running!!)
 
-        assertTrue(reader.mayStart(address, isH5600Family = true))
+        assertTrue(reader.mayStart(address, isH5600 = true))
     }
 
     @Test fun anyConnectionIsActivity() {
         host.stored += address
         activity.lastMs = 0L
-        assertTrue(reader.mayStart(address, isH5600Family = true))
+        assertTrue(reader.mayStart(address, isH5600 = true))
         reader.noteActivity()
         assertTrue("the activity time is kept", activity.lastMs > 0L)
-        assertFalse(reader.mayStart(address, isH5600Family = true))
+        assertFalse(reader.mayStart(address, isH5600 = true))
     }
 }

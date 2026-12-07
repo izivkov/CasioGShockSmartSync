@@ -78,13 +78,16 @@ class H5600ShadowMappingTest {
         assertTrue(WatchInfoH5600Features.registry.isAvailable(H5600Feature.WATCH_FACE))
     }
 
-    /** A device name seen before a connection can only use the library's family list until it offers a name-to-model lookup. */
-    @Test fun aNameSeenBeforeAConnectionStillUsesTheFamilyListUntilTheLibraryOffersALookup() {
-        for (watch in listOf("DW-H5600", "DW-GH5600", "GM-H5600", "GBX-H5600")) {
-            assertTrue(watch, WatchInfoH5600Features.isH5600Name("CASIO $watch"))
+    /** A device name seen before a connection is resolved to its model by the library, as for a connected watch. */
+    @Test fun aNameSeenBeforeAConnectionIsDecidedByTheModelToo() {
+        for (watch in h5600Models) assertTrue(watch, WatchInfoH5600Features.isH5600Name("CASIO $watch"))
+        for (watch in others) assertFalse(watch, WatchInfoH5600Features.isH5600Name("CASIO $watch"))
+    }
+
+    @Test fun theNameLookupAgreesWithTheConnectedWatch() {
+        for (watch in h5600Models + others) {
+            WatchInfo.setNameAndModel("CASIO $watch")
+            assertEquals(watch, WatchInfoH5600Features.facts().isH5600, WatchInfoH5600Features.isH5600Name("CASIO $watch"))
         }
-        assertFalse(WatchInfoH5600Features.isH5600Name("CASIO GW-B5600"))
-        // The known gap: GBD-H2000 is the DW-H5600 model but not in the list. Change this when the library has the lookup.
-        assertFalse(WatchInfoH5600Features.isH5600Name("CASIO GBD-H2000"))
     }
 }

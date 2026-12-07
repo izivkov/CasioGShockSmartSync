@@ -21,13 +21,13 @@ class BackgroundReadPolicy(
     }
 
     fun mayStart(
-        isH5600Family: Boolean,
+        isH5600: Boolean,
         switchOn: Boolean,
         sessionActive: Boolean,
         busy: Boolean,
         initialReadPending: Boolean = false,
     ): Boolean {
-        if (!isH5600Family || switchOn || sessionActive || busy) return false
+        if (!isH5600 || switchOn || sessionActive || busy) return false
         if (initialReadPending) return true
         val quietFor = clock() - store.lastMs
         // A negative time is a clock that was set back: do not wait for it.
