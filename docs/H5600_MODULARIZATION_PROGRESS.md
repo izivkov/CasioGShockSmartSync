@@ -393,7 +393,7 @@ Also in this step (found in your push):
 - `WatchInfo.isH5600(watchName)` is new in `api` (`resolveModel(name) == DW_H5600`; pure, needs no connection). The background read's `mayStart` decides from an advertised name through it, so a `GBD-H2000` is read in the background like the other DW-H5600 models. The family name list and `isH5600Family` stay in `api` unused by the app. The module's `isH5600Family` parameters are renamed `isH5600`.
 - Phase 6 call sites: you already moved `Capabilities`, `PluginHub`, `HealthScreen`, `HealthViewModel`, `SettingsScreen` and `WatchVariables` to the registry.
 
-What is left of Phase 6: the build-time switch.
+The build-time switch is Step 21.
 
 Addendum to Step 19, found when the module compiled against `:api`: the local library renamed the sixth activity value, `ActivitySeconds.unnamedSeconds` to `stillSeconds` (the version `2.0.4` had it the other way round, with `stillSeconds` as a deprecated alias). The decoder fills it from the same value, so stored rows and the `stillSec` database column are unchanged. `StoredHealth` and `HistoryMapper` (module) and two test fixtures (`HistoryTestData`, `HealthVariablesTest`) use `stillSeconds` now. A comparison of the whole library tree between `2.0.4` and the local `:api` shows only this rename, the decoder line that follows from it, and `WatchInfo.isH5600`.
 
@@ -408,6 +408,18 @@ The rest of the plugin side stays in the app as well: `WatchVariables` and `Valu
 Checked after the move: no identifier defined only in the app is used by the moved files; the source-reading tests that scan the module's sources (`HaAppWiringTest`, `SingleSettingsPathTest`, `OneLifeLogReaderTest`, `AlwaysConnectedSourceTest`) cover them. `NoScreenStartTest` still scans only the app's sources; the module has the share-sheet code of the history and workout screens (user-initiated `startActivity`), which it did not before the Step 15 move.
 
 Tests are unchanged: `HealthVariablesTest`, `WorkoutVariablesTest`, `SleepAndSettingVariablesTest`, `HeartRateCurveAndModelTest`, `WatchSettingRegistryTest` and the SPI tests run against the module's classes.
+
+### Step 21: the build-time switch (not yet validated)
+
+`./gradlew assembleGithubRelease -Ph5600.enabled=false` (or `h5600.enabled=false` in `gradle.properties`) builds without DW-H5600 support. The default is on.
+
+How it works: `app/build.gradle` turns the property into `BuildConfig.H5600_ENABLED` (a boolean, `true` unless the property says `false`). `GShockApplication.onCreate` sets `WatchInfoH5600Features.enabled` from it, first, before anything asks. Every H5600 decision already goes through `WatchInfoH5600Features` (Step 10 and your Phase 6 call sites), so that one flag covers them: with it off no watch is an H5600 (`facts()`, `isH5600Watch()`, the registry, `smartAlarmShown()`, `isH5600Name()` for the background read, the plugin `healthFamily` capability and `WatchVariables.h5600()`).
+
+An unsupported H5600 must not be read as a step counter. With the switch off the library still reports `hasStepCounter` for a DW-H5600, and the generic step reads (the Health screen, the `health.steps_today` plugin value, clearing the step history) would call `getStepCount()`, which on this watch starts a LifeLog transfer of up to three minutes. So `WatchInfoH5600Features.isUnsupportedWatch()` (switch off and the model is `DW_H5600`) turns off the `time.step_counter` feature in `WatchFeatureManager`, the one gate those paths share: the Health tab is not shown, the step card is not shown, the plugin value is null, and the plugin capabilities no longer list `STEPS`. Other watches, the ABL-100 first, are untouched.
+
+Tests (`H5600SwitchTest`, app, Robolectric, 8 tests): with the switch off no H5600 model is an H5600 anywhere; a connected H5600 is unsupported and not a step counter; the plugins are not told about steps or health; an ABL-100 is still a step counter and still read; the real `HealthViewModel` with the real `WatchFeatureManager` never calls `getStepCount()` for a connected DW-H5600 and does for an ABL-100; with the switch on nothing changes; the application sets the flag from `BuildConfig.H5600_ENABLED` and the Gradle setting exists, on by default.
+
+What the switch does not do: the module's code is still in the APK. The app still imports module types in many places (the wiring in `GShockApplication`, `HealthViewModel`, the screens, the plugin value mappings), so the module cannot be left out of the build yet. The switch removes the behavior, not the code: no H5600 entry, no background read, no H5600 values, no LifeLog transfer from the screen. Removing the code would need the app to reach the module only through the registry and a few interfaces, or a build variant with a stub module; that is a larger step and not planned.
 
 ## Modified Files
 

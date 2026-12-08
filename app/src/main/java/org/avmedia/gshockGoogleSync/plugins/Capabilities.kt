@@ -43,7 +43,7 @@ object Capabilities {
                 healthFamily = WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH),
                 alwaysConnected = runCatching { w.alwaysConnected }.getOrDefault(false),
                 notifications = notifications,
-                battery = w.hasBatteryLevel, temperature = w.hasTemperature, stepCounter = w.hasStepCounter,
+                battery = w.hasBatteryLevel, temperature = w.hasTemperature, stepCounter = w.hasStepCounter && !WatchInfoH5600Features.isUnsupportedWatch(),
                 homeTime = w.hasHomeTime, worldCities = w.hasWorldCities, timer = w.hasTimer,
                 alarms = true, watchSettings = w.hasWatchSettings,
             ),

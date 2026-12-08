@@ -79,6 +79,8 @@ class GShockApplication : Application() {
             { org.avmedia.gshockGoogleSync.h5600.history.HistoryStore.record(applicationContext, it) }
         org.avmedia.gshockGoogleSync.h5600.H5600Session.dayMerger =
             { org.avmedia.gshockGoogleSync.h5600.history.HistoryStore.mergeDay(applicationContext, it) }
+        // A build made without H5600 support (-Ph5600.enabled=false) sets this off: no watch is an H5600 then. Before anything asks.
+        org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features.enabled = org.avmedia.gshockGoogleSync.BuildConfig.H5600_ENABLED
         // The history database lives in the H5600 module; it asks the app which watch is current.
         org.avmedia.gshockGoogleSync.h5600.history.HistoryDb.watches = org.avmedia.gshockGoogleSync.watch.AppHistoryWatches
         org.avmedia.gshockGoogleSync.h5600.H5600Logging.log = org.avmedia.gshockGoogleSync.log.AppH5600Log
