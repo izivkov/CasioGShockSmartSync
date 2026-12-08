@@ -397,6 +397,18 @@ What is left of Phase 6: the build-time switch.
 
 Addendum to Step 19, found when the module compiled against `:api`: the local library renamed the sixth activity value, `ActivitySeconds.unnamedSeconds` to `stillSeconds` (the version `2.0.4` had it the other way round, with `stillSeconds` as a deprecated alias). The decoder fills it from the same value, so stored rows and the `stillSec` database column are unchanged. `StoredHealth` and `HistoryMapper` (module) and two test fixtures (`HistoryTestData`, `HealthVariablesTest`) use `stillSeconds` now. A comparison of the whole library tree between `2.0.4` and the local `:api` shows only this rename, the decoder line that follows from it, and `WatchInfo.isH5600`.
 
+### Step 20: the H5600 value mappings move (not yet validated)
+
+Phase 7 starts. Moved to `h5600-support/.../watchvalues/` (package unchanged): `HealthVariables`, `SleepVariables`, `HeartRateDayVariables` and `WorkoutVariables`. They turn the LifeLog data (the day, the sleep night, the heart rate of the day, the newest workout) into the plain name-to-value maps the plugin host publishes (`health.*`, `workout.*`). They have no plugin API type in them, no app import, and only private members, so no visibility changed and none of their consumers (`WatchVariables`, `PluginHub`, the tests in the same package) needed an edit.
+
+Not moved on purpose: `WatchSettingVariables`. It is plugin-facing (it imports `ValueType` and `DataUse` from the plugin API and uses `ValueMeta`, `WatchSettingRegistry`, `RawSettings` and `WatchDecoders`), and the plan says plugin API logic does not go into `:h5600-support`. It stays with the registry in the app.
+
+The rest of the plugin side stays in the app as well: `WatchVariables` and `ValueMeta` (the registrations and their descriptions), `PluginHub`, `HistoryRecords`, `HostSettingsWriter`, `Capabilities`, `AccessGuard`. The H5600 knowledge they still hold is whether the watch is an H5600 (the registry) and which `health.*` names exist (the `NAMES` and `DESCRIPTIONS` of the moved objects).
+
+Checked after the move: no identifier defined only in the app is used by the moved files; the source-reading tests that scan the module's sources (`HaAppWiringTest`, `SingleSettingsPathTest`, `OneLifeLogReaderTest`, `AlwaysConnectedSourceTest`) cover them. `NoScreenStartTest` still scans only the app's sources; the module has the share-sheet code of the history and workout screens (user-initiated `startActivity`), which it did not before the Step 15 move.
+
+Tests are unchanged: `HealthVariablesTest`, `WorkoutVariablesTest`, `SleepAndSettingVariablesTest`, `HeartRateCurveAndModelTest`, `WatchSettingRegistryTest` and the SPI tests run against the module's classes.
+
 ## Modified Files
 
 Source and Gradle files currently changed:
