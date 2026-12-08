@@ -9,7 +9,7 @@ class HistoryDbFilesTest {
     private class Files(private val legacyOwner: String) : HistoryFiles {
         val kept = HashMap<Pair<String, String>, String>()
         override fun get(watch: String, name: String) = kept[watch to name]
-        override fun put(watch: String, name: String, value: String) { kept[watch to name] = value }
+        override fun put(watch: String, name: String, value: String, atMs: Long?) { kept[watch to name] = value }
         override fun isLegacyOwner(watch: String) = watch == legacyOwner
     }
 

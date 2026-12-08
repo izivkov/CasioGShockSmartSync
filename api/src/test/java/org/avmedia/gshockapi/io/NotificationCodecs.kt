@@ -42,21 +42,23 @@ object NotificationSoundCodec {
     fun withSoundMode(
         frame: ByteArray,
         mode: Int,
-    ): ByteArray? = withMode(frame, mode, 0)
+    ): ByteArray? {
+        val current = parse(frame) ?: return null
+        if (mode !in 0..2) return null
+        val newVib = if (mode == CUSTOM) CUSTOM else if (current.vibrationMode == CUSTOM) 0 else current.vibrationMode
+        val flags = (mode and 3) or ((newVib and 3) shl 2)
+        return Frame.withBytes(frame, mapOf(0 to flags))
+    }
 
     fun withVibrationMode(
         frame: ByteArray,
         mode: Int,
-    ): ByteArray? = withMode(frame, mode, 2)
-
-    private fun withMode(
-        frame: ByteArray,
-        mode: Int,
-        shift: Int,
     ): ByteArray? {
-        if (parse(frame) == null || mode !in 0..2) return null
-        val flags = Frame.u8(frame, 0) ?: return null
-        return Frame.withBytes(frame, mapOf(0 to ((flags and (3 shl shift).inv()) or (mode shl shift))))
+        val current = parse(frame) ?: return null
+        if (mode !in 0..2) return null
+        val newSound = if (mode == CUSTOM) CUSTOM else if (current.soundMode == CUSTOM) 0 else current.soundMode
+        val flags = (newSound and 3) or ((mode and 3) shl 2)
+        return Frame.withBytes(frame, mapOf(0 to flags))
     }
 
     fun withSoundEvent(

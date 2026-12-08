@@ -80,13 +80,23 @@ class H5600SessionCacheTest {
     }
 
     @Test fun theScreenOpensFromTheCachedDataBeforeTheOpenGate() {
-        val vm = File("../app/src/main/java/org/avmedia/gshockGoogleSync/ui/health/HealthViewModel.kt").readText()
-        val opened = vm.substringAfter("private fun onOpened()").substringBefore("private fun showSessionData")
-        assertTrue(opened.indexOf("H5600Session.data") in 0 until opened.indexOf("HealthOpenRead.shared.tryStart()"))
+        val vmFile = listOf(
+            File("app/src/main/java/org/avmedia/gshockGoogleSync/ui/health/HealthViewModel.kt"),
+            File("../app/src/main/java/org/avmedia/gshockGoogleSync/ui/health/HealthViewModel.kt")
+        ).firstOrNull { it.exists() } ?: error("HealthViewModel.kt not found")
+        val vm = vmFile.readText()
+        val opened = vm.substringAfter("private fun onOpened()").substringBefore("\n    private fun showSessionData")
+        val sessionIndex = listOf(opened.indexOf("H5600Health.sessionData"), opened.indexOf("H5600Session.data")).filter { it >= 0 }.minOrNull() ?: -1
+        val gateIndex = opened.indexOf("HealthOpenRead.shared.tryStart()")
+        assertTrue("Expected session data check ($sessionIndex) before gate ($gateIndex) in: $opened", sessionIndex in 0 until gateIndex)
     }
 
     @Test fun thereIsNoSecondCacheForTheWatch() {
-        val session = File("src/main/java/org/avmedia/gshockGoogleSync/h5600/H5600Session.kt").readText()
+        val sessionFile = listOf(
+            File("src/main/java/org/avmedia/gshockGoogleSync/h5600/H5600Session.kt"),
+            File("h5600-support/src/main/java/org/avmedia/gshockGoogleSync/h5600/H5600Session.kt")
+        ).firstOrNull { it.exists() } ?: error("H5600Session.kt not found")
+        val session = sessionFile.readText()
         assertFalse("a clock or a stored value of its own", "currentTimeMillis" in session || "StoredValue" in session)
         assertTrue("CachedIO.put" in session && "CachedIO.getOrNull" in session)
     }
