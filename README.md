@@ -47,7 +47,7 @@ The app works with many Bluetooth-enabled G-Shock, Edifice, Oceanus, and Pro Tre
 | **G-Steel** | GST-B100 to B1000, GST-W1000, ECB-900 | Metal series |
 | **Edifice** | ECB-10 to ECB-2300, EQB-500 to EQB-2000 | Bluetooth Edifice series |
 | **MT-G / MR-G** | MTG-B1000/B3000/B3100, MRG-B5000/B2100 | Premium metal and carbon models |
-| **Oceanus** | OCW-S400 | Manta S400 series |
+| **Oceanus** | OCW-S400 | Manta S400 series | OCW-S700 |
 | **Others** | ABL-100WE, GBD-100/200, GBD-H1000/H2000, GPR-B1000 | Step trackers, GPS, and sensors |
 
 
