@@ -395,6 +395,8 @@ Also in this step (found in your push):
 
 What is left of Phase 6: the build-time switch.
 
+Addendum to Step 19, found when the module compiled against `:api`: the local library renamed the sixth activity value, `ActivitySeconds.unnamedSeconds` to `stillSeconds` (the version `2.0.4` had it the other way round, with `stillSeconds` as a deprecated alias). The decoder fills it from the same value, so stored rows and the `stillSec` database column are unchanged. `StoredHealth` and `HistoryMapper` (module) and two test fixtures (`HistoryTestData`, `HealthVariablesTest`) use `stillSeconds` now. A comparison of the whole library tree between `2.0.4` and the local `:api` shows only this rename, the decoder line that follows from it, and `WatchInfo.isH5600`.
+
 ## Modified Files
 
 Source and Gradle files currently changed:

@@ -41,7 +41,7 @@ internal object HistoryTestData {
         h5600 = H5600HealthData(
             energyKcal = 310, heartRate = HeartRateSummary(maxBpm = 121, minBpm = 54, restingBpm = 58),
             recentHeartRate = HeartRateSamples(count = 5, minBpm = 70, maxBpm = 80, averageBpm = 75),
-            activity = ActivitySeconds(runSeconds = 120, walkSeconds = 3600, cycleSeconds = 0, sittingSeconds = 0, otherSeconds = 0, unnamedSeconds = 7200, activeSeconds = 3720),
+            activity = ActivitySeconds(runSeconds = 120, walkSeconds = 3600, cycleSeconds = 0, sittingSeconds = 0, otherSeconds = 0, stillSeconds = 7200, activeSeconds = 3720),
             stepGoal = 8000,
             sleep = night?.let { SleepData(night = it, nights = listOf(it), stages = stages, stagesStart = null) },
             body = BodyReadings(

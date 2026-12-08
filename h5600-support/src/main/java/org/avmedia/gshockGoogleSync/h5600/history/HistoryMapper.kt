@@ -27,7 +27,7 @@ object HistoryMapper {
                 kcal = h.energyKcal,
                 activeMin = act?.activeSeconds?.div(60),
                 walkSec = act?.walkSeconds, runSec = act?.runSeconds,
-                stillSec= act?.unnamedSeconds,
+                stillSec = act?.stillSeconds,
                 hrRest = hr?.restingBpm, hrMin = hr?.minBpm, hrMax = hr?.maxBpm,
             )
             data.hourlyByHour.forEachIndexed { i, steps -> if (steps != null) hours[i] = HourRow(today.toString(), i, steps = steps) }
