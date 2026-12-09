@@ -25,11 +25,11 @@ enum class ChartKind { BARS, LINES }
 data class ChartMark(val index: Int, val value: Float, val label: String, val color: Color)
 
 /** Where a value falls on the chart: 0 at the bottom, 1 at the top. Shared by the drawing and its test. */
-internal fun chartFraction(value: Float, min: Float, max: Float): Float =
+fun chartFraction(value: Float, min: Float, max: Float): Float =
     if (max <= min) 0.5f else ((value - min) / (max - min)).coerceIn(0f, 1f)
 
 /** The value range of the series: bars start at 0, lines fit the data with a small margin; null when there is no value. */
-internal fun chartRange(series: List<ChartSeries>, kind: ChartKind): Pair<Float, Float>? {
+fun chartRange(series: List<ChartSeries>, kind: ChartKind): Pair<Float, Float>? {
     val all = series.flatMap { it.values }.filterNotNull()
     if (all.isEmpty()) return null
     val hi = all.max()

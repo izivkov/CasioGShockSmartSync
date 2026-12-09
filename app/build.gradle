@@ -108,6 +108,7 @@ android {
             }
         }
     }
+
     lint {
         disable 'TypographyFractions', 'TypographyQuotes', 'MissingTranslation'
     }

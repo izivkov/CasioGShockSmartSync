@@ -143,7 +143,7 @@ class H5600BackgroundReadTest {
     @Test fun whenThePersonAllowsTheConnectionTheReadStopsAndTheSessionIsHandedOver() = runTest {
         host.read = { awaitCancellation() }
         val job = launch { reader.readAndDisconnect(address) }
-        advanceUntilIdle()
+        testScheduler.runCurrent()
         assertTrue("the read is running", H5600Session.inFlight.get())
 
         host.switchedOn.value = setOf(address.lowercase()) // the address is compared ignoring case
@@ -173,7 +173,7 @@ class H5600BackgroundReadTest {
     @Test fun cancellingTheReadPropagatesAndStillLetsTheWatchGo() = runTest {
         host.read = { awaitCancellation() }
         val job = launch { reader.readAndDisconnect(address) }
-        advanceUntilIdle()
+        testScheduler.runCurrent()
 
         job.cancel()
         job.join()

@@ -39,7 +39,7 @@ data class ChartScale(val low: Float, val high: Float, val step: Float) {
 }
 
 /** The smallest 1, 2 or 5 times a power of ten so that [range] holds at most [maxIntervals] steps (3 to 5 ticks). */
-internal fun niceStep(range: Float, maxIntervals: Int = 4): Float {
+fun niceStep(range: Float, maxIntervals: Int = 4): Float {
     if (range <= 0f || !range.isFinite()) return 1f
     var power = floor(Math.log10(range.toDouble() / maxIntervals)).toInt() - 1
     while (true) {
@@ -52,7 +52,7 @@ internal fun niceStep(range: Float, maxIntervals: Int = 4): Float {
 }
 
 /** The round axis for data between [min] and [max]: bars start at 0, lines snap outwards to the step. Null for no data. */
-internal fun chartScale(range: Pair<Float, Float>?, kind: ChartKind): ChartScale? {
+fun chartScale(range: Pair<Float, Float>?, kind: ChartKind): ChartScale? {
     range ?: return null
     val lo = if (kind == ChartKind.BARS) 0f else range.first
     val hi = if (range.second <= lo) lo + 1f else range.second
@@ -69,11 +69,11 @@ internal fun chartTicks(low: Float, high: Float, step: Float): List<Float> {
 }
 
 /** A tick value written without a needless decimal: 60, 2.5, 1500. */
-internal fun tickText(value: Float, step: Float): String =
+fun tickText(value: Float, step: Float): String =
     if (step >= 1f || abs(value - Math.round(value)) < 1e-4f) Math.round(value).toString() else String.format(Locale.US, "%.1f", value)
 
 /** A pace in seconds per km as m:ss. */
-internal fun paceText(seconds: Float): String = Math.round(seconds).coerceAtLeast(0).let { "%d:%02d".format(it / 60, it % 60) }
+fun paceText(seconds: Float): String = Math.round(seconds).coerceAtLeast(0).let { "%d:%02d".format(it / 60, it % 60) }
 
 /** The x labels of the day charts. */
 object ChartLabels {

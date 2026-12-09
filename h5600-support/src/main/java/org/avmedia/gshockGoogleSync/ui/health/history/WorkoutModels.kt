@@ -34,7 +34,7 @@ class WorkoutEvents(
  * Pure text helpers of the workout views. Units that are likely but not proven (distance, pace, speed, cadence) get no
  * mark on each row: one note under the rows says so ([unitsNote]). Zero or missing values are left out, never "0".
  */
-internal object WorkoutText {
+object WorkoutText {
     const val UNITS_NOTE = "Some units are not confirmed yet."
 
     fun duration(sec: Int?): String =

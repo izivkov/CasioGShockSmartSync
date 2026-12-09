@@ -1,10 +1,12 @@
 package org.avmedia.gshockGoogleSync.h5600
 
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.avmedia.gshockapi.model.StepCounterData
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -19,7 +21,9 @@ import org.junit.Test
 class H5600SessionGuardTest {
     private fun transfer(steps: Int) = StepCounterData.unavailable().copy(currentDaySteps = steps)
 
-    @After fun reset() {
+    @Before
+    @After
+    fun reset() {
         H5600Session.connectionEnded()
         H5600Session.clear()
         H5600Session.onStored = null
@@ -101,15 +105,19 @@ class H5600SessionGuardTest {
         val mergeMayFinish = CountDownLatch(1)
         H5600Session.dayMerger = {
             mergeStarted.countDown()
-            mergeMayFinish.await()
+            if (!mergeMayFinish.await(5, TimeUnit.SECONDS)) {
+                error("mergeMayFinish latch timed out")
+            }
             it
         }
         var stored = false
         H5600Session.onStored = { stored = true }
         val old = H5600Session.begin()!!
 
-        val result = async { H5600Session.store(transfer(100), old) }
-        mergeStarted.await()
+        val result = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
+            H5600Session.store(transfer(100), old)
+        }
+        assertTrue("mergeStarted latch timed out", mergeStarted.await(5, TimeUnit.SECONDS))
         H5600Session.connectionEnded() // the link drops while the merge runs off the main thread
         mergeMayFinish.countDown()
 
