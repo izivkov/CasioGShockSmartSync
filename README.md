@@ -14,6 +14,12 @@ It offers a faster, privacy-focused, and more powerful alternative to the offici
 
 ---
 
+## What's New
+
+- **Full H5600 Health Support**: We fully support Health and LifeLog data for relevant H5600 watches, including step counts, heart rate, sleep metrics, blood oxygen, and workout history.
+- **Expanded Plugin Connectivity**: Connect your watch to external services like Home Assistant, Health Connect, and TRMNL using our expanded plugin system.
+
+---
 
 ## Key Features
 
