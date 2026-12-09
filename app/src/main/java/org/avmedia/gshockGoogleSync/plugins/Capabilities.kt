@@ -19,10 +19,13 @@ object Capabilities {
         val timer: Boolean,
         val alarms: Boolean,
         val watchSettings: Boolean,
+        /** The watch reports itself over the H5600 channel (firmware); not a health capability. */
+        val h5600Device: Boolean = false,
     )
 
     fun of(m: Model): Set<Capability> = buildSet {
         if (m.healthFamily) addAll(HEALTH_FAMILY)
+        if (m.h5600Device) add(Capability.FIRMWARE_INFO)
         if (m.alwaysConnected) add(Capability.ALWAYS_CONNECTED)
         if (m.notifications) add(Capability.NOTIFICATIONS)
         if (m.battery) add(Capability.BATTERY)
@@ -43,9 +46,10 @@ object Capabilities {
                 healthFamily = WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH),
                 alwaysConnected = runCatching { w.alwaysConnected }.getOrDefault(false),
                 notifications = notifications,
-                battery = w.hasBatteryLevel, temperature = w.hasTemperature, stepCounter = w.hasStepCounter && !WatchInfoH5600Features.isUnsupportedWatch(),
+                battery = w.hasBatteryLevel, temperature = w.hasTemperature, stepCounter = w.hasStepCounter && !WatchInfoH5600Features.isHealthDisabledH5600(),
                 homeTime = w.hasHomeTime, worldCities = w.hasWorldCities, timer = w.hasTimer,
                 alarms = true, watchSettings = w.hasWatchSettings,
+                h5600Device = WatchInfoH5600Features.registry.isAvailable(H5600Feature.DEVICE_INFO),
             ),
         )
     }

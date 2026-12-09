@@ -28,8 +28,9 @@ android {
         versionCode = 42939
         versionName = "42.9.39"
         buildConfigField "String", "LIBRARY_VERSION", "\"GShockAPI ${libs.versions.gshockapi.get()}\""
-        // DW-H5600 support: on by default; -Ph5600.enabled=false (or h5600.enabled=false in gradle.properties) builds without it.
-        buildConfigField "boolean", "H5600_ENABLED", "${(project.findProperty('h5600.enabled') ?: 'true').toString().toBoolean()}"
+        // DW-H5600 health functions: on by default; -Ph5600.health.enabled=false (or h5600.health.enabled=false in gradle.properties)
+        // builds without them. The watch still connects and works as before, it just has no health.
+        buildConfigField "boolean", "H5600_HEALTH_ENABLED", "${(project.findProperty('h5600.health.enabled') ?: 'true').toString().toBoolean()}"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

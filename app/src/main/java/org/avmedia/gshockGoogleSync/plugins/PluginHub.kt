@@ -477,7 +477,7 @@ class PluginHub @Inject constructor(
         ready = {
             HostSettingsWriter.linkReady(
                 connected = runCatching { api.isConnected() }.getOrDefault(false),
-                h5600Family = WatchInfoH5600Features.registry.isAvailable(H5600Feature.WATCH_HEALTH_SETTINGS),
+                h5600Family = WatchInfoH5600Features.isH5600Watch(),
                 setupDone = org.avmedia.gshockapi.casio.ConnectionSetup.watchSetupDone,
             )
         },
