@@ -21,6 +21,7 @@ import org.avmedia.gshockGoogleSync.ui.health.HealthViewModel
 import org.avmedia.gshockGoogleSync.ui.watchhealth.isH5600Watch
 import org.avmedia.gshockapi.WatchInfo
 import org.avmedia.gshockapi.model.StepCounterData
+import org.avmedia.smartsync.plugin.api.Capability
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,15 +33,17 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * The build-time switch (`-Ph5600.enabled=false`) lands in `WatchInfoH5600Features.enabled`. With it off, no watch is an H5600
- * for the app, and a connected H5600 is not read as a step counter: that would start a LifeLog transfer of up to three minutes.
- * Other watches, the ABL-100 first, are not touched by the switch.
+ * The build-time switch (`-Ph5600.health.enabled=false`) lands in `WatchInfoH5600Features.healthEnabled`. With it off the
+ * DW-H5600 is still an H5600: it connects, and everything but its health works as before (time, alarms, the smart alarm, the
+ * watch face, tide and notification settings, the device information). Only the health is gone, and a connected H5600 is not
+ * read as a step counter: that would start a LifeLog transfer of up to three minutes. Other watches are not touched at all.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class H5600SwitchTest {
     private val scheduler = TestCoroutineScheduler()
     private val h5600Models = listOf("DW-H5600", "DW-GH5600", "GM-H5600", "GBX-H5600", "GBD-H2000")
+    private val healthEntries = setOf(H5600Feature.HEALTH, H5600Feature.WATCH_HEALTH_SETTINGS, H5600Feature.WORKOUT_SETTINGS)
 
     @Before fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher(scheduler))
@@ -48,7 +51,7 @@ class H5600SwitchTest {
     }
 
     @After fun tearDown() {
-        WatchInfoH5600Features.enabled = true
+        WatchInfoH5600Features.healthEnabled = true
         WatchInfo.reset()
         CachedIO.clearCache()
         Dispatchers.resetMain()
@@ -58,6 +61,8 @@ class H5600SwitchTest {
 
     private fun features() = WatchFeatureManager(mockk(relaxed = true))
 
+    private fun entries() = H5600Feature.values().filter { WatchInfoH5600Features.registry.isAvailable(it) }.toSet()
+
     private fun viewModel(api: GShockRepository) = HealthViewModel(
         api = api,
         watchFeatureManager = features(),
@@ -66,48 +71,65 @@ class H5600SwitchTest {
         appContext = RuntimeEnvironment.getApplication(),
     )
 
-    // ---- the switch is off ---------------------------------------------------------------------------------------------
+    /** Every feature and card id the feature manager knows, read from its source: the test must not miss a new one. */
+    private fun featureIds(): List<String> {
+        val source = File("src/main/java/org/avmedia/gshockGoogleSync/ui/common/WatchFeatureManager.kt").readText()
+        return Regex(""""([a-z_.]+)" to \{""").findAll(source).map { it.groupValues[1] }.toList()
+    }
 
-    @Test fun withTheSwitchOffNoWatchIsAnH5600() {
-        WatchInfoH5600Features.enabled = false
+    private fun cardIds(): List<String> {
+        val source = File("src/main/java/org/avmedia/gshockGoogleSync/ui/common/WatchFeatureManager.kt").readText()
+        return Regex(""""([a-z_]+_card)" to listOf""").findAll(source).map { it.groupValues[1] }.toList()
+    }
+
+    // ---- the switch is off: the DW-H5600 is still an H5600, without its health -----------------------------------------
+
+    @Test fun withHealthOffTheDwH5600IsStillAnH5600WithItsOtherEntries() {
+        WatchInfoH5600Features.healthEnabled = false
         for (watch in h5600Models) {
             connect(watch)
-            assertFalse(watch, WatchInfoH5600Features.facts().isH5600)
-            assertFalse(watch, isH5600Watch())
-            assertFalse(watch, smartAlarmShown())
-            assertFalse(watch, WatchInfoH5600Features.isH5600Name("CASIO $watch"))
-            assertEquals(watch, emptySet<H5600Feature>(), H5600Feature.values().filter { WatchInfoH5600Features.registry.isAvailable(it) }.toSet())
+            assertTrue(watch, isH5600Watch())
+            assertTrue(watch, smartAlarmShown())
+            assertEquals(watch, H5600Feature.values().toSet() - healthEntries, entries())
         }
     }
 
-    @Test fun withTheSwitchOffAConnectedH5600IsUnsupportedAndNoStepCounter() {
-        WatchInfoH5600Features.enabled = false
+    @Test fun withHealthOffOnlyTheStepCounterOfAConnectedH5600DiffersFromWithHealthOn() {
         for (watch in h5600Models) {
             connect(watch)
-            assertTrue(watch, WatchInfoH5600Features.isUnsupportedWatch())
-            assertFalse(watch, features().isFeatureSupported("time.step_counter"))
-            assertFalse(watch, features().isCardSupported("step_counter_card"))
+            WatchInfoH5600Features.healthEnabled = true
+            val on = featureIds().associateWith { features().isFeatureSupported(it) } + cardIds().associateWith { features().isCardSupported(it) }
+            WatchInfoH5600Features.healthEnabled = false
+            val off = featureIds().associateWith { features().isFeatureSupported(it) } + cardIds().associateWith { features().isCardSupported(it) }
+
+            val changed = on.keys.filter { on[it] != off[it] }.toSet()
+            assertEquals(watch, setOf("time.step_counter", "step_counter_card"), changed)
+            assertTrue("it was a step counter before", on.getValue("time.step_counter"))
+            assertFalse("and is not now", off.getValue("time.step_counter"))
         }
     }
 
-    @Test fun withTheSwitchOffTheH5600IsNotReportedToPluginsEither() {
-        WatchInfoH5600Features.enabled = false
+    @Test fun withHealthOffTheBackgroundReadDoesNotStartButTheNameIsStillAnH5600() {
+        WatchInfoH5600Features.healthEnabled = false
+        for (watch in h5600Models) {
+            assertTrue(watch, WatchInfoH5600Features.isH5600Name("CASIO $watch"))
+            assertFalse(watch, WatchInfoH5600Features.isHealthReadName("CASIO $watch"))
+        }
+    }
+
+    @Test fun withHealthOffThePluginsGetNoHealthButStillTheDeviceInformation() {
+        WatchInfoH5600Features.healthEnabled = false
         connect("DW-H5600")
         val capabilities = Capabilities.connected(notifications = false)
-        assertFalse("no step counter", capabilities.contains(org.avmedia.smartsync.plugin.api.Capability.STEPS))
-        assertTrue("no health log", capabilities.intersect(Capabilities.HEALTH_FAMILY).isEmpty())
+
+        assertFalse("no steps", capabilities.contains(Capability.STEPS))
+        assertTrue("no health capability", (capabilities intersect Capabilities.HEALTH_FAMILY) == setOf(Capability.FIRMWARE_INFO))
+        assertTrue("the firmware stays: it is the watch, not health", capabilities.contains(Capability.FIRMWARE_INFO))
+        assertTrue("alarms stay", capabilities.contains(Capability.ALARMS))
     }
 
-    @Test fun withTheSwitchOffAnAbl100IsStillAStepCounter() {
-        WatchInfoH5600Features.enabled = false
-        connect("ABL-100")
-        assertFalse(WatchInfoH5600Features.isUnsupportedWatch())
-        assertTrue(features().isFeatureSupported("time.step_counter"))
-        assertTrue(Capabilities.connected(notifications = false).contains(org.avmedia.smartsync.plugin.api.Capability.STEPS))
-    }
-
-    @Test fun withTheSwitchOffTheHealthScreenNeverReadsAnH5600() {
-        WatchInfoH5600Features.enabled = false
+    @Test fun withHealthOffTheHealthScreenNeverReadsAnH5600() {
+        WatchInfoH5600Features.healthEnabled = false
         connect("DW-H5600")
         val api = mockk<GShockRepository>(relaxed = true)
         coEvery { api.getStepCount(any()) } returns StepCounterData.unavailable().copy(currentDaySteps = 4321)
@@ -123,13 +145,17 @@ class H5600SwitchTest {
         coVerify(exactly = 0) { api.getStepCount(any()) }
     }
 
-    @Test fun withTheSwitchOffTheHealthScreenStillReadsAnAbl100() {
-        WatchInfoH5600Features.enabled = false
+    @Test fun withHealthOffAnAbl100IsNotTouchedAtAll() {
+        WatchInfoH5600Features.healthEnabled = false
         connect("ABL-100")
+        assertFalse(WatchInfoH5600Features.isHealthDisabledH5600())
+        assertEquals(emptySet<H5600Feature>(), entries())
+        assertTrue(features().isFeatureSupported("time.step_counter"))
+        assertTrue(Capabilities.connected(notifications = false).contains(Capability.STEPS))
+
         val api = mockk<GShockRepository>(relaxed = true)
         coEvery { api.getStepCount(any()) } returns StepCounterData.unavailable().copy(currentDaySteps = 4321)
         val vm = viewModel(api)
-
         vm.onAction(HealthAction.RefreshState)
 
         coVerify(exactly = 1) { api.getStepCount(any()) }
@@ -138,13 +164,13 @@ class H5600SwitchTest {
 
     // ---- the switch is on (the default) ---------------------------------------------------------------------------------
 
-    @Test fun withTheSwitchOnNothingChanges() {
-        assertTrue("on by default", WatchInfoH5600Features.enabled)
+    @Test fun withHealthOnNothingChanges() {
+        assertTrue("on by default", WatchInfoH5600Features.healthEnabled)
         connect("DW-H5600")
-        assertTrue(isH5600Watch())
-        assertFalse(WatchInfoH5600Features.isUnsupportedWatch())
+        assertEquals(H5600Feature.values().toSet(), entries())
+        assertFalse(WatchInfoH5600Features.isHealthDisabledH5600())
         assertTrue(features().isFeatureSupported("time.step_counter"))
-        assertTrue(WatchInfoH5600Features.isH5600Name("CASIO GBD-H2000"))
+        assertTrue(WatchInfoH5600Features.isHealthReadName("CASIO GBD-H2000"))
     }
 
     // ---- the build setting reaches the switch ---------------------------------------------------------------------------
@@ -153,9 +179,12 @@ class H5600SwitchTest {
         val application = File("src/main/java/org/avmedia/gshockGoogleSync/GShockApplication.kt").readText()
         assertTrue(
             "GShockApplication sets the switch from BuildConfig",
-            "WatchInfoH5600Features.enabled = org.avmedia.gshockGoogleSync.BuildConfig.H5600_ENABLED" in application,
+            "WatchInfoH5600Features.healthEnabled = org.avmedia.gshockGoogleSync.BuildConfig.H5600_HEALTH_ENABLED" in application,
         )
         val gradle = File("build.gradle").readText()
-        assertTrue("the build setting exists, on by default", "\"H5600_ENABLED\"" in gradle && "findProperty('h5600.enabled') ?: 'true'" in gradle)
+        assertTrue(
+            "the build setting exists, on by default",
+            "\"H5600_HEALTH_ENABLED\"" in gradle && "findProperty('h5600.health.enabled') ?: 'true'" in gradle,
+        )
     }
 }

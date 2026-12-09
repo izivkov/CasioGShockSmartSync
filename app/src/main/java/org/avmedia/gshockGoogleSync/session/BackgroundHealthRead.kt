@@ -48,7 +48,7 @@ class BackgroundHealthRead @Inject constructor(
     }
 
     /** True when a background read of [address] ([name] is its Bluetooth name) may start now. */
-    fun mayStart(address: String, name: String): Boolean = reader.mayStart(address, WatchInfoH5600Features.isH5600Name(name))
+    fun mayStart(address: String, name: String): Boolean = reader.mayStart(address, WatchInfoH5600Features.isHealthReadName(name))
 
     /** A background attempt starts: it counts as activity and is not retried on every advertisement. */
     fun noteAttempt(address: String) {

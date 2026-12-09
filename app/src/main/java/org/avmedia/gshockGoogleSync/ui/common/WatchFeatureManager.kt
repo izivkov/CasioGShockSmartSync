@@ -59,8 +59,8 @@ class WatchFeatureManager @Inject constructor(
         "time.temperature" to { WatchInfo.hasTemperature },
         "actions.find_phone" to { WatchInfo.findButtonUserDefined },
         "actions.reminders" to { WatchInfo.hasReminders },
-        // An H5600 in a build without H5600 support is no step counter: its steps come as a LifeLog, and reading it as a counter would start a transfer.
-        "time.step_counter" to { WatchInfo.hasStepCounter && !WatchInfoH5600Features.isUnsupportedWatch() },
+        // An H5600 in a build without its health is no step counter: its steps come as a LifeLog, and reading it as a counter would start a transfer.
+        "time.step_counter" to { WatchInfo.hasStepCounter && !WatchInfoH5600Features.isHealthDisabledH5600() },
         "alarms.chime" to { WatchInfo.chimeInSettings },
         "time_adjustment.supported" to { WatchInfo.hasTimeAdjustment },
         "time_adjustment.always_connected" to { WatchInfo.alwaysConnected },

@@ -82,7 +82,16 @@ fun SettingsList(
 
     Column {
         // The watch face and the health settings of the DW-H5600 family open from the top of Settings.
-        if (WatchInfoH5600Features.registry.isAvailable(H5600Feature.WATCH_HEALTH_SETTINGS)) WatchHealthLinks(onOpenWatchFace, onOpenWatchHealth, onOpenNotifications, onOpenWorkouts, onOpenTide)
+        WatchInfoH5600Features.registry.let { h5600 ->
+            WatchHealthLinks(
+                onOpenWatchFace, onOpenWatchHealth, onOpenNotifications, onOpenWorkouts, onOpenTide,
+                showWatchFace = h5600.isAvailable(H5600Feature.WATCH_FACE),
+                showTide = h5600.isAvailable(H5600Feature.TIDE),
+                showWatchHealth = h5600.isAvailable(H5600Feature.WATCH_HEALTH_SETTINGS),
+                showNotifications = h5600.isAvailable(H5600Feature.NOTIFICATION_SETTINGS),
+                showWorkouts = h5600.isAvailable(H5600Feature.WORKOUT_SETTINGS),
+            )
+        }
         WatchFeature(id = "locale_card") {
             Locale(settingsViewModel::onSettingUpdated)
         }

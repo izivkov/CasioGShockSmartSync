@@ -35,6 +35,8 @@ object WatchVariables {
         val features: IWatchFeatureManager,
         val raw: RawRequester,
         val isH5600: () -> Boolean,
+        /** The H5600 health functions are on: false in a build made without them, for a watch that is still an H5600. */
+        val health: () -> Boolean = isH5600,
         val phoneBattery: () -> Int?,
         val lastSync: () -> String?,
         /** The last DW-H5600 LifeLog transfer, or null when none was read this session. */
@@ -51,15 +53,16 @@ object WatchVariables {
         api = api,
         features = features,
         raw = raw,
-        isH5600 = { WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH) },
+        isH5600 = { WatchInfoH5600Features.registry.isAvailable(H5600Feature.DEVICE_INFO) },
+        health = { WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH) },
         phoneBattery = {
             val manager = appContext.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
             manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { p -> p in 0..100 }
         },
         // The connected watch's own last connection, never another watch's.
         lastSync = { AppStores.watchStore(appContext).get(org.avmedia.gshockGoogleSync.watch.CurrentWatch.key(), AppStores.KEY_LAST_SYNC, AppStores.KEY_LAST_SYNC)?.value },
-        healthData = { H5600Session.data },
-        lastWorkout = { WorkoutStore.newest(appContext) },
+        healthData = { H5600Session.data.takeIf { WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH) } },
+        lastWorkout = { if (WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH)) WorkoutStore.newest(appContext) else null },
         rawOn = rawOn,
         phoneLocation = { PhoneLocation.coarse(appContext) },
     )
@@ -177,7 +180,7 @@ object WatchVariables {
             },
             Variable("health.steps_today", HealthVariables.DESCRIPTIONS.getValue("health.steps_today"), needsWatch = false, meta = ValueMeta.of(STEPS, WHOLE, "steps")) {
                 // H5600: the LifeLog read takes 30 to 100 s, so only the last transfer is used, never a new read here.
-                if (h5600()) HealthVariables.values(env.healthData())["health.steps_today"]
+                if (env.health()) HealthVariables.values(env.healthData())["health.steps_today"]
                 else if (it.watchConnected && supported("time.step_counter")) api.getStepCount().currentDaySteps else null
             },
 
