@@ -25,8 +25,8 @@ android {
         applicationId = "org.avmedia.gshockGoogleSync"
         minSdk = 26
         targetSdk = 37
-        versionCode = 42940
-        versionName = "42.9.40"
+        versionCode = 42941
+        versionName = "42.9.41"
         buildConfigField "String", "LIBRARY_VERSION", "\"GShockAPI ${libs.versions.gshockapi.get()}\""
         // DW-H5600 support: on by default; -Ph5600.enabled=false (or h5600.enabled=false in gradle.properties) builds without it.
         buildConfigField "boolean", "H5600_ENABLED", "${(project.findProperty('h5600.enabled') ?: 'true').toString().toBoolean()}"
