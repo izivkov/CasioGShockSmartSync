@@ -46,15 +46,15 @@ The app works with many Bluetooth-enabled G-Shock, Edifice, Oceanus, and Pro Tre
   <img src="images/ecb_30d.png" width="150" alt="ECB-30" style="margin: 10px;">
 </p>
 
-| Series | Compatible Models (Examples) | Note |
-|:---|:---|:---|
-| **Square** | GW-B5600, GMW-B5000, GW-B5000, DW-B5600, DW-H5600, TRN-50 | Classic & G-SQUAD square design support |
-| **CasiOak** | GA-B2100, GBM-2100, GMC-B2100, MRG-B2100 | Octagonal bezel models |
-| **G-Steel** | GST-B100 to B1000, GST-W1000, ECB-900 | Metal series |
-| **Edifice** | ECB-10 to ECB-2300, EQB-500 to EQB-2000 | Bluetooth Edifice series |
-| **MT-G / MR-G** | MTG-B1000/B3000/B3100, MRG-B5000/B2100 | Premium metal and carbon models |
-| **Oceanus** | OCW-S400 | Manta S400 series | OCW-S700 |
-| **Others** | ABL-100WE, GBD-100/200, GBD-H1000/H2000, GPR-B1000 | Step trackers, GPS, and sensors |
+| Series | Compatible Models (Examples)                                         | Note                                    |
+|:---|:---------------------------------------------------------------------|:----------------------------------------|
+| **Square** | GW-B5600, GMW-B5000, GW-B5000, GW-BX5600, DW-B5600, DW-H5600, TRN-50 | Classic & G-SQUAD square design support |
+| **CasiOak** | GA-B2100, GBM-2100, GMC-B2100, MRG-B2100                             | Octagonal bezel models                  |
+| **G-Steel** | GST-B100 to B1000, GST-W1000, ECB-900                                | Metal series                            |
+| **Edifice** | ECB-10 to ECB-2300, EQB-500 to EQB-2000                              | Bluetooth Edifice series                |
+| **MT-G / MR-G** | MTG-B1000/B3000/B3100, MRG-B5000/B2100                               | Premium metal and carbon models         |
+| **Oceanus** | OCW-S400, OCW-S700                                                   | Manta S400 and S700 series              | |
+| **Others** | ABL-100WE, GBD-100/200, GBD-H1000/H2000, GPR-B1000                   | Step trackers, GPS, and sensors         |
 
 
 ## App Walkthrough
