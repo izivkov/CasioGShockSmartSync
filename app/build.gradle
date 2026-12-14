@@ -10,6 +10,7 @@ plugins {
 android {
     namespace = 'org.avmedia.gshockGoogleSync'
     compileSdk = 37
+    compileSdkExtension = 1
 
     flavorDimensions "distribution"
     productFlavors {
@@ -142,7 +143,6 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
     testImplementation(libs.robolectric)
-    testImplementation(libs.robolectric.nativeruntime)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.compose.ui.test.junit4)
