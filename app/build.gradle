@@ -106,7 +106,7 @@ android {
             // A failing test prints its assertion message in the CI log (the reports are not uploaded).
             all {
                 testLogging { exceptionFormat = 'full'; events 'failed' }
-                systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+                systemProperty 'robolectric.dependency.repo.url', 'https://repo1.maven.org/maven2'
             }
         }
     }
