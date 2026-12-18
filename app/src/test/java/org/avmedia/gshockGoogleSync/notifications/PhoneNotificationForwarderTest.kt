@@ -99,4 +99,43 @@ class PhoneNotificationForwarderTest {
         assertNotEquals(Thread.currentThread(), loadedOn)
         io.close()
     }
+
+    private fun call(content: String, flags: Int = 0) =
+        PostedNotification("nl.voipgrid.vialer", flags, importance = 4, key = "0|nl.voipgrid.vialer|1|null|10123", content = content)
+
+    @Test fun anUpdateOfACallNotificationDoesNotBeepAgain() {
+        assertTrue(forwarder.decide(call("Incoming call\nJan"), "Vialer", own))
+        now = 1_000L
+        assertFalse(forwarder.decide(call("Incoming call\nJan"), "Vialer", own))
+        now = 2_000L
+        assertFalse(forwarder.decide(call("Ongoing call\nJan"), "Vialer", own))
+        now = 120_000L
+        assertFalse(forwarder.decide(call("Ongoing call\nJan"), "Vialer", own))
+        assertEquals(1, logs.count { it.endsWith("sent") })
+    }
+
+    @Test fun onlyAlertOnceIsRespected() {
+        assertTrue(forwarder.decide(call("a"), "Vialer", own))
+        now = 60_000L
+        assertFalse(forwarder.decide(call("b", PhoneNotificationPolicy.FLAG_ONLY_ALERT_ONCE), "Vialer", own))
+    }
+
+    @Test fun newContentAlertsAgainAfterAWhile() {
+        assertTrue(forwarder.decide(call("message 1"), "Chat", own))
+        now = 31_000L
+        assertTrue(forwarder.decide(call("message 2"), "Chat", own))
+    }
+
+    @Test fun afterRemovalTheNextCallBeepsAgain() {
+        val first = call("Incoming call\nJan")
+        assertTrue(forwarder.decide(first, "Vialer", own))
+        forwarder.removed(first.key)
+        now = 5_000L
+        assertTrue(forwarder.decide(call("Incoming call\nPiet"), "Vialer", own))
+    }
+
+    @Test fun withoutAKeyEveryPostIsSentAsBefore() {
+        assertTrue(forwarder.decide(chat, "Chat", own))
+        assertTrue(forwarder.decide(chat, "Chat", own))
+    }
 }

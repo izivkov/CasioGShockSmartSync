@@ -53,7 +53,10 @@ class NotificationMonitorService : NotificationListenerService() {
         if (!sessionManager.isReady) return
         // The connected watch's own choice: all apps (upstream's behaviour), only the chosen ones, or off. One App log
         // line per notification (app, sent or skipped and why); a watch without notifications gets nothing.
-        val posted = PostedNotification(sbn.packageName, sbn.notification.flags, importanceOf(sbn))
+        val extras = sbn.notification.extras
+        val content = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT)
+            .joinToString("\n") { extras.getCharSequence(it)?.toString().orEmpty() }
+        val posted = PostedNotification(sbn.packageName, sbn.notification.flags, importanceOf(sbn), sbn.key, content)
         if (!forwarder(applicationContext).decide(posted, getAppName(sbn.packageName), packageName)) return
 
         processNotification(sbn)
@@ -67,6 +70,10 @@ class NotificationMonitorService : NotificationListenerService() {
             .onFailure { error ->
                 Timber.e(error, "Error processing notification")
             }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        forwarder(applicationContext).removed(sbn.key)
     }
 
     private fun importanceOf(sbn: StatusBarNotification): Int = try {

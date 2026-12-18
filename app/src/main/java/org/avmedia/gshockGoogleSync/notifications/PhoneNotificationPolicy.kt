@@ -3,8 +3,18 @@ package org.avmedia.gshockGoogleSync.notifications
 import org.avmedia.gshockGoogleSync.watch.KeyValueStore
 import org.avmedia.gshockGoogleSync.watch.WatchStore
 
-/** What the policy needs to know about one posted phone notification. [importance] is -1000 when Android did not say. */
-data class PostedNotification(val packageName: String, val flags: Int, val importance: Int)
+/**
+ * What the policy needs to know about one posted phone notification. [importance] is -1000 when Android did not say.
+ * [key] is Android's key of the notification (the same for each update of it) and [content] its title and text; an
+ * empty [key] turns the repeat check off.
+ */
+data class PostedNotification(
+    val packageName: String,
+    val flags: Int,
+    val importance: Int,
+    val key: String = "",
+    val content: String = "",
+)
 
 /** "Phone notifications on the watch", one choice per watch. */
 enum class PhoneNotificationMode(val label: String) {
@@ -24,6 +34,7 @@ enum class PhoneNotificationMode(val label: String) {
 object PhoneNotificationPolicy {
     // The values of android.app.Notification and NotificationManager, written out so the rule runs in a plain unit test.
     const val FLAG_ONGOING_EVENT = 0x00000002
+    const val FLAG_ONLY_ALERT_ONCE = 0x00000008
     const val FLAG_FOREGROUND_SERVICE = 0x00000040
     const val FLAG_GROUP_SUMMARY = 0x00000200
     const val IMPORTANCE_DEFAULT = 3
