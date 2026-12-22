@@ -181,7 +181,9 @@ object WatchVariables {
             Variable("health.steps_today", HealthVariables.DESCRIPTIONS.getValue("health.steps_today"), needsWatch = false, meta = ValueMeta.of(STEPS, WHOLE, "steps")) {
                 // H5600: the LifeLog read takes 30 to 100 s, so only the last transfer is used, never a new read here.
                 if (env.health()) HealthVariables.values(env.healthData())["health.steps_today"]
-                else if (it.watchConnected && supported("time.step_counter")) api.getStepCount().currentDaySteps else null
+                else if (it.watchConnected && supported("time.step_counter")) {
+                    api.getStepCount().also(org.avmedia.gshockGoogleSync.ui.health.StepSession::store).currentDaySteps
+                } else null
             },
 
             // Watch settings

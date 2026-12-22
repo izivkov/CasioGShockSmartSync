@@ -15,8 +15,13 @@ internal object StepSession {
     val data: StepCounterData?
         get() = CachedIO.getOrNull(KEY)
 
+    /** Told of every read from the watch that had steps (the plugin host, for Health Connect). */
+    var onRead: (StepCounterData) -> Unit = {}
+
     /** Keeps [stepData] for the connection; a read without any step data is not kept. */
     fun store(stepData: StepCounterData) {
-        if (!hasNoStepData(stepData)) CachedIO.put(KEY, stepData)
+        if (hasNoStepData(stepData)) return
+        CachedIO.put(KEY, stepData)
+        onRead(stepData)
     }
 }

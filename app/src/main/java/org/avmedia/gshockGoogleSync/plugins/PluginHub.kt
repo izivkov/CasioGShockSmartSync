@@ -151,6 +151,10 @@ class PluginHub @Inject constructor(
                 post { onHealthRead(watch, data) }
             }
         }
+        // The ABL-100 has its own path to the plugins (StepCounterHistory).
+        org.avmedia.gshockGoogleSync.ui.health.StepSession.onRead = { data ->
+            CurrentWatch.key().takeIf { it.isNotBlank() }?.let { key -> post { onStepsRead(WatchId(key), data) } }
+        }
         WorkoutStore.onDownloaded = { post { onWorkoutStored() } }
         runtime.register(load())
         scope.launch {
@@ -369,6 +373,15 @@ class PluginHub @Inject constructor(
         if (fresh.isNotEmpty()) runtime.dispatch(values.update(watch, ValueCause.HEALTH_READ, fresh))
     }
 
+    private suspend fun onStepsRead(watch: WatchId, data: org.avmedia.gshockapi.model.StepCounterData) {
+        StepCounterHistory.store(watch, data)?.let { date ->
+            runtime.dispatch(WatchEvent.HealthRead(watch, HistoryRange.days(date, date), setOf(DataKind.Hours)))
+        }
+        val wanted = runtime.needs().values.orEmpty()
+        val fresh = HealthVariables.values(data).filterKeys { it in wanted }
+        if (fresh.isNotEmpty()) runtime.dispatch(values.update(watch, ValueCause.HEALTH_READ, fresh))
+    }
+
     private suspend fun onWorkoutStored() {
         val key = CurrentWatch.key().takeIf { it.isNotBlank() } ?: return
         WorkoutStore.newest(context)?.let { runtime.dispatch(WatchEvent.WorkoutStored(WatchId(key), HistoryRecords.workout(it))) }
@@ -507,6 +520,10 @@ class PluginHub @Inject constructor(
     fun leftOverPlugins(): Set<String> = runCatching { PluginNamespaces.leftOver(kv.keys(), runtime.ids().toSet()) }.getOrDefault(emptySet())
 
     suspend fun <T : HistoryRecord> history(watch: WatchId, kind: DataKind<T>, range: HistoryRange): List<T> = withContext(Dispatchers.IO) {
+        if (kind == DataKind.Hours) {
+            @Suppress("UNCHECKED_CAST")
+            StepCounterHistory.hours(watch, range)?.let { return@withContext it as List<T> }
+        }
         val dao = HistoryDb.forWatch(context, watch.key).dao()
         HistoryRecords.read(object : HistoryRecords.Rows {
             override fun days() = dao.allDays()
