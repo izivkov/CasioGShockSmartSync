@@ -494,7 +494,19 @@ constructor(
         }
         val settings = if (hasHourlyChime) api.getSettings() else null
 
-        ProgressEvents.onNext("AlarmsUpdated", AlarmsWritten(alarms))
+        val alarmsFromWatch = api.getAlarms()
+            .take(watchFeatureManager.getAlarmCount())
+            .mapIndexed { index, alarm ->
+                val name = alarmNameStorage.get(index)
+                alarm.copy(
+                    name = name,
+                    hasHourlyChime = if (index == 0 && settings != null) {
+                        settings.hourlyChime
+                    } else alarm.hasHourlyChime
+                )
+            }
+
+        ProgressEvents.onNext("AlarmsUpdated", AlarmsWritten(alarmsFromWatch))
     }
 
     inner class PrayerAlarmsAction(
