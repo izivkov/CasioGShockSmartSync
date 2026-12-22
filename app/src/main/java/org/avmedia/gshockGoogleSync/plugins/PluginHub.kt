@@ -204,10 +204,7 @@ class PluginHub @Inject constructor(
                 if (backgroundActive) runtime.dispatchTo(id, WatchEvent.BackgroundStarted)
                 connectedWatch()?.let { w ->
                     runtime.dispatchTo(id, WatchEvent.Connected(w, lastKind))
-                    post { 
-                        readValues(ValueCause.CONNECTION)
-                        dispatchStoredHealthIfAny()
-                    }
+                    post { readValues(ValueCause.CONNECTION) }
                 }
                 scheduleWake()
             },
@@ -326,17 +323,6 @@ class PluginHub @Inject constructor(
         post {
             runCatching { watchStore.put(watch, AppStores.KEY_LAST_SYNC, OffsetDateTime.now().withNano(0).toString()) }
             readValues(ValueCause.CONNECTION)
-            dispatchStoredHealthIfAny()
-        }
-    }
-
-    private fun dispatchStoredHealthIfAny() {
-        val watchKey = CurrentWatch.key().takeIf { it.isNotBlank() } ?: return
-        val stepData = org.avmedia.gshockGoogleSync.ui.health.StepSession.data
-            ?: org.avmedia.gshockGoogleSync.ui.health.StepHistoryStore.getLatest(context, watchKey)
-            ?: return
-        scope.launch {
-            onHealthRead(WatchId(watchKey), stepData)
         }
     }
 
