@@ -106,6 +106,7 @@ class PluginHub @Inject constructor(
         uses = { key -> values.useOf(key) },
         allKeys = { values.keys() },
         settingKeys = { WatchSettingRegistry.ALL.map { org.avmedia.gshockGoogleSync.watchvalues.WatchSettingVariables.valueKey(it.key) } },
+        healthKeys = { values.keys().filter { values.useOf(it) in AccessGuard.HEALTH } },
     )
 
     /** What each plugin misses, kept as state: checked off the main thread ([PluginPermissionCache]). */
@@ -203,7 +204,10 @@ class PluginHub @Inject constructor(
                 if (backgroundActive) runtime.dispatchTo(id, WatchEvent.BackgroundStarted)
                 connectedWatch()?.let { w ->
                     runtime.dispatchTo(id, WatchEvent.Connected(w, lastKind))
-                    post { readValues(ValueCause.CONNECTION) }
+                    post { 
+                        readValues(ValueCause.CONNECTION)
+                        dispatchStoredHealthIfAny()
+                    }
                 }
                 scheduleWake()
             },
@@ -322,6 +326,17 @@ class PluginHub @Inject constructor(
         post {
             runCatching { watchStore.put(watch, AppStores.KEY_LAST_SYNC, OffsetDateTime.now().withNano(0).toString()) }
             readValues(ValueCause.CONNECTION)
+            dispatchStoredHealthIfAny()
+        }
+    }
+
+    private fun dispatchStoredHealthIfAny() {
+        val watchKey = CurrentWatch.key().takeIf { it.isNotBlank() } ?: return
+        val stepData = org.avmedia.gshockGoogleSync.ui.health.StepSession.data
+            ?: org.avmedia.gshockGoogleSync.ui.health.StepHistoryStore.getLatest(context, watchKey)
+            ?: return
+        scope.launch {
+            onHealthRead(WatchId(watchKey), stepData)
         }
     }
 
@@ -353,6 +368,11 @@ class PluginHub @Inject constructor(
     private suspend fun onHealthRead(watch: WatchId, data: org.avmedia.gshockapi.model.StepCounterData) {
         runCatching {
             val batch = HistoryMapper.map(data)
+            if (batch.days.isNotEmpty() || batch.hours.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    HistoryDb.forWatch(context, watch.key).dao().upsert(batch)
+                }
+            }
             val dates = (batch.days.map { it.date } + batch.hours.map { it.date } + batch.nights.map { it.date } + batch.hrSlots.map { it.date })
                 .mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }
             val kinds = buildSet<DataKind<*>> {
@@ -367,6 +387,16 @@ class PluginHub @Inject constructor(
         val wanted = runtime.needs().values.orEmpty()
         val fresh = HealthVariables.values(data).filterKeys { it in wanted }
         if (fresh.isNotEmpty()) runtime.dispatch(values.update(watch, ValueCause.HEALTH_READ, fresh))
+    }
+
+    fun onStepDataRead(stepData: org.avmedia.gshockapi.model.StepCounterData) {
+        val watchKey = CurrentWatch.key().takeIf { it.isNotBlank() } ?: return
+        val watch = WatchId(watchKey)
+        post {
+            scope.launch {
+                onHealthRead(watch, stepData)
+            }
+        }
     }
 
     private suspend fun onWorkoutStored() {

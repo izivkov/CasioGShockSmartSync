@@ -31,6 +31,7 @@ class WatchValuesHost(
         val now = clock()
         val ctx = VariableContext(wireOf(cause), java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime().withNano(0), connected)
         val fresh = registry().resolve(ctx, wanted).filterValues { it != null }.mapValues { normalise(it.value) }
+        timber.log.Timber.i("WatchValuesHost: read resolved fresh values for watch=$watch, cause=$cause: $fresh")
         return update(watch, cause, fresh, now)
     }
 

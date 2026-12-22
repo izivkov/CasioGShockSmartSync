@@ -79,6 +79,7 @@ class PluginRuntime(
     private val allKeys: () -> Collection<String> = { emptyList() },
     /** The value keys of the decoded watch settings, for [PluginNeeds.settings]. */
     private val settingKeys: () -> Collection<String> = { emptyList() },
+    private val healthKeys: () -> Collection<String> = { emptyList() },
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private class Slot(val id: String, val plugin: WatchPlugin) {
@@ -282,7 +283,7 @@ class PluginRuntime(
     /** [slot]'s needs as far as its declaration covers them. */
     private fun covered(s: Slot): PluginNeeds = s.needs.copy(
         buttonPress = s.needs.buttonPress && Control.BUTTON_PRESS in s.access.controls,
-        values = ((s.needs.values ?: allKeys().toSet()) + (if (s.needs.settings) settingKeys() else emptyList()))
+        values = ((s.needs.values ?: allKeys().toSet()) + (if (s.needs.settings) settingKeys() else emptyList()) + (if (s.needs.healthReads) healthKeys() else emptyList()))
             .filter { AccessGuard.mayRead(s.access, uses, it) }.toSet(),
         settings = s.needs.settings && (DataUse.WATCH_SETTINGS in s.access.reads || DataUse.BODY_PROFILE in s.access.reads),
         healthReads = s.needs.healthReads && AccessGuard.readsHealth(s.access),

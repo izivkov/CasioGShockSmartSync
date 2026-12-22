@@ -112,6 +112,7 @@ class HealthViewModel @Inject constructor(
     private val watchFeatureManager: IWatchFeatureManager,
     private val actionContainer: ActionContainer,
     private val sessionManager: org.avmedia.gshockGoogleSync.session.SessionManager,
+    private val pluginHub: org.avmedia.gshockGoogleSync.plugins.PluginHub,
     @param:ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -254,14 +255,17 @@ class HealthViewModel @Inject constructor(
      */
     private suspend fun readSteps(force: Boolean): StepCounterData {
         if (!force) StepSession.data?.let { return it }
-        val read = api.getStepCount()
-        if (hasNoStepData(read)) {
-            Timber.w("Health: the step read returned no data")
-            AppLog.failure(LogSource.Health, "The step read returned no data${if (StepSession.data != null) " (showing the last read)" else ""}")
-            return StepSession.data ?: read
+        return StepSession.getOrFetch {
+            val read = api.getStepCount()
+            if (hasNoStepData(read)) {
+                Timber.w("Health: the step read returned no data")
+                AppLog.failure(LogSource.Health, "The step read returned no data${if (StepSession.data != null) " (showing the last read)" else ""}")
+                return@getOrFetch StepSession.data ?: StepHistoryStore.getLatest(appContext, org.avmedia.gshockGoogleSync.watch.CurrentWatch.key()) ?: read
+            }
+            StepSession.store(read)
+            StepHistoryStore.save(appContext, org.avmedia.gshockGoogleSync.watch.CurrentWatch.key(), read)
+            read
         }
-        StepSession.store(read)
-        return read
     }
 
     /**
@@ -277,8 +281,9 @@ class HealthViewModel @Inject constructor(
             return
         }
         // The steps of this connection are shown at once; the read below (not within a minute of the last) refreshes them.
-        StepSession.data?.let { cached ->
-            _state.update { current -> current.copy(stepCounterData = cached).withStepMetrics(cached).withWatchGoal(cached) }
+        val cached = StepSession.data ?: StepHistoryStore.getLatest(appContext, org.avmedia.gshockGoogleSync.watch.CurrentWatch.key())
+        cached?.let { cachedData ->
+            _state.update { current -> current.copy(stepCounterData = cachedData).withStepMetrics(cachedData).withWatchGoal(cachedData) }
         }
         if (HealthOpenRead.shared.tryStart()) requestStepRefresh(force = true) else refreshState()
     }
@@ -328,6 +333,12 @@ class HealthViewModel @Inject constructor(
                         current.copy(stepCounterData = stepData, lifeLogLoading = false)
                             .withStepMetrics(stepData)
                             .withWatchGoal(stepData)
+                    }
+                    runCatching {
+                        Timber.i("Health: calling pluginHub.onStepDataRead (steps=${stepData.currentDaySteps})")
+                        pluginHub.onStepDataRead(stepData)
+                    }.onFailure {
+                        Timber.e(it, "Health: pluginHub.onStepDataRead failed")
                     }
 
                     val profile = withTimeoutOrNull(PROFILE_READ_TIMEOUT) { readExerciseProfile() }

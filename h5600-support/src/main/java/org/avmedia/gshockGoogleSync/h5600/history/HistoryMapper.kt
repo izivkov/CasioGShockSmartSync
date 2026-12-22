@@ -11,43 +11,44 @@ object HistoryMapper {
     private fun iso(t: LocalDateTime?): String? = t?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
     fun map(data: StepCounterData?): HistoryBatch {
-        val h = data?.h5600 ?: return HistoryBatch(emptyList(), emptyList(), emptyList())
-        val ts = data.timestamp
-        val today: LocalDate? = ts?.toLocalDate()
+        if (data == null) return HistoryBatch(emptyList(), emptyList(), emptyList())
+        val h = data.h5600
+        val ts = data.timestamp ?: LocalDateTime.now()
+        val today: LocalDate = ts.toLocalDate() ?: LocalDate.now()
         val days = ArrayList<DayRow>()
         val hours = LinkedHashMap<Int, HourRow>()
 
-        if (ts != null && today != null) {
-            val hr = h.heartRate
-            val act = h.activity
+        if (data.currentDaySteps != null) {
+            val hr = h?.heartRate
+            val act = h?.activity
             days += DayRow(
                 date = today.toString(),
                 steps = data.currentDaySteps,
-                distanceM = data.takeIf { it.currentDaySteps != null }?.let { Math.round(resolveDistanceKm(it) * 1000f) },
-                kcal = h.energyKcal,
+                distanceM = Math.round(resolveDistanceKm(data) * 1000f),
+                kcal = h?.energyKcal,
                 activeMin = act?.activeSeconds?.div(60),
                 walkSec = act?.walkSeconds, runSec = act?.runSeconds,
                 stillSec = act?.stillSeconds,
                 hrRest = hr?.restingBpm, hrMin = hr?.minBpm, hrMax = hr?.maxBpm,
             )
             data.hourlyByHour.forEachIndexed { i, steps -> if (steps != null) hours[i] = HourRow(today.toString(), i, steps = steps) }
-            val recentHr = h.recentHeartRate?.averageBpm
+            val recentHr = h?.recentHeartRate?.averageBpm
             val hour = ts.hour
             if (recentHr != null) hours[hour] = (hours[hour] ?: HourRow(today.toString(), hour)).copy(hr = recentHr)
         }
         // Blood oxygen and stairs carry their own times: each goes to its own day, the latest reading of the day.
-        h.body?.spo2.orEmpty().groupBy { it.time.toLocalDate() }
+        h?.body?.spo2.orEmpty().groupBy { it.time.toLocalDate() }
             .forEach { (d, list) -> days += DayRow(d.toString(), spo2 = list.maxByOrNull { it.time }?.percent) }
-        h.body?.stairs.orEmpty().groupBy { it.time.toLocalDate() }
+        h?.body?.stairs.orEmpty().groupBy { it.time.toLocalDate() }
             .forEach { (d, list) -> list.maxByOrNull { it.time }?.let { days += DayRow(d.toString(), stairsUp = it.up, stairsDown = it.down) } }
 
-        val sleep = h.sleep
+        val sleep = h?.sleep
         val stages = sleep?.stages.orEmpty().joinToString("\n") { "${iso(it.time)},${it.stage}" }.takeIf { it.isNotEmpty() }
         val nights = (sleep?.nights.orEmpty() + listOfNotNull(sleep?.night))
             .filter { !it.isEmpty }
             .map { n -> night(n, stages.takeIf { n.date == sleep?.night?.date }) }
 
-        return HistoryBatch(days.groupBy { it.date }.values.map { rs -> rs.reduce { old, new -> new.over(old) } }, hours.values.toList(), nights.groupBy { it.date }.values.map { rs -> rs.reduce { old, new -> new.over(old) } }, DayHeartRate.rows(h.heartRateSlots))
+        return HistoryBatch(days.groupBy { it.date }.values.map { rs -> rs.reduce { old, new -> new.over(old) } }, hours.values.toList(), nights.groupBy { it.date }.values.map { rs -> rs.reduce { old, new -> new.over(old) } }, DayHeartRate.rows(h?.heartRateSlots.orEmpty()))
     }
 
     private fun night(n: SleepNight, stages: String?) = NightRow(

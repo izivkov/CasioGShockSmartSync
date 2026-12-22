@@ -62,6 +62,7 @@ class HealthViewModelTest {
         watchFeatureManager = features,
         actionContainer = mockk(relaxed = true),
         sessionManager = mockk(relaxed = true),
+        pluginHub = mockk(relaxed = true),
         appContext = RuntimeEnvironment.getApplication(),
     )
 

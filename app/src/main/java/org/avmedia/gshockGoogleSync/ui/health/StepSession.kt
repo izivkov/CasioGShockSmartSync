@@ -1,6 +1,8 @@
 package org.avmedia.gshockGoogleSync.ui.health
 
 import CachedIO
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.avmedia.gshockapi.model.StepCounterData
 
 /**
@@ -10,6 +12,7 @@ import org.avmedia.gshockapi.model.StepCounterData
  */
 internal object StepSession {
     private const val KEY = "STEP_COUNTER"
+    private val mutex = Mutex()
 
     /** The last read of this connection that had steps; null when there is none yet. */
     val data: StepCounterData?
@@ -19,4 +22,9 @@ internal object StepSession {
     fun store(stepData: StepCounterData) {
         if (!hasNoStepData(stepData)) CachedIO.put(KEY, stepData)
     }
+
+    suspend fun getOrFetch(fetch: suspend () -> StepCounterData): StepCounterData =
+        mutex.withLock {
+            data?.takeIf { !hasNoStepData(it) } ?: fetch().also { store(it) }
+        }
 }

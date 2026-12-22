@@ -47,6 +47,7 @@ object WatchVariables {
         val rawOn: () -> Boolean = { false },
         /** The phone's coarse location (latitude, longitude), null without the location permission or a fix. */
         val phoneLocation: () -> Pair<Double, Double>? = { null },
+        val appContext: Context? = null,
     )
 
     fun androidEnv(appContext: Context, api: GShockRepository, features: IWatchFeatureManager, raw: RawRequester, rawOn: () -> Boolean) = Env(
@@ -65,6 +66,7 @@ object WatchVariables {
         lastWorkout = { if (WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH)) WorkoutStore.newest(appContext) else null },
         rawOn = rawOn,
         phoneLocation = { PhoneLocation.coarse(appContext) },
+        appContext = appContext,
     )
 
     fun registry(env: Env): VariableRegistry {
@@ -181,7 +183,12 @@ object WatchVariables {
             Variable("health.steps_today", HealthVariables.DESCRIPTIONS.getValue("health.steps_today"), needsWatch = false, meta = ValueMeta.of(STEPS, WHOLE, "steps")) {
                 // H5600: the LifeLog read takes 30 to 100 s, so only the last transfer is used, never a new read here.
                 if (env.health()) HealthVariables.values(env.healthData())["health.steps_today"]
-                else if (it.watchConnected && supported("time.step_counter")) api.getStepCount().currentDaySteps else null
+                else {
+                    val live = if (it.watchConnected && supported("time.step_counter")) {
+                        org.avmedia.gshockGoogleSync.ui.health.StepSession.getOrFetch { api.getStepCount() }.currentDaySteps
+                    } else null
+                    live ?: env.appContext?.let { ctx -> org.avmedia.gshockGoogleSync.ui.health.StepHistoryStore.getLatest(ctx, org.avmedia.gshockGoogleSync.watch.CurrentWatch.key())?.currentDaySteps }
+                }
             },
 
             // Watch settings
