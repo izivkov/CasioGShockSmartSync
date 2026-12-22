@@ -378,9 +378,39 @@ class PluginHub @Inject constructor(
     fun onStepDataRead(stepData: org.avmedia.gshockapi.model.StepCounterData) {
         val watchKey = CurrentWatch.key().takeIf { it.isNotBlank() } ?: return
         val watch = WatchId(watchKey)
+
+        val now = java.time.LocalDateTime.now()
+        val validData = if (stepData.timestamp == null || stepData.dayOfMonth == 0) {
+            org.avmedia.gshockapi.model.StepCounterData(
+                timestamp = now,
+                dayOfWeek = now.dayOfWeek.value,
+                month = now.monthValue,
+                dayOfMonth = now.dayOfMonth,
+                hourlySteps = stepData.hourlySteps,
+                dailyHistory = stepData.dailyHistory,
+                dailyDistances = stepData.dailyDistances,
+                currentDaySteps = stepData.currentDaySteps,
+                distanceMeters = stepData.distanceMeters,
+                pendingDistanceMeters = stepData.pendingDistanceMeters,
+                totalDistanceMeters = stepData.totalDistanceMeters,
+                bcdTotalSteps = stepData.bcdTotalSteps,
+                hourlyIntensities = stepData.hourlyIntensities,
+                pendingIntensity = stepData.pendingIntensity,
+                committedDistances = stepData.committedDistances,
+                hourlyIntervals = stepData.hourlyIntervals,
+                hourlyByHour = stepData.hourlyByHour,
+                raw = stepData.raw,
+                warnings = stepData.warnings,
+                h5600 = stepData.h5600,
+                stoppedEarly = stepData.stoppedEarly,
+                atNextLink = stepData.atNextLink
+            )
+        } else stepData
+
+        timber.log.Timber.i("PluginHub: onStepDataRead normalized stepData: currentDaySteps=${validData.currentDaySteps}, timestamp=${validData.timestamp}")
         post {
             scope.launch {
-                onHealthRead(watch, stepData)
+                onHealthRead(watch, validData)
             }
         }
     }
