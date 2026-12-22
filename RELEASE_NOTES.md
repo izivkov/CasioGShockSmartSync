@@ -1,3 +1,13 @@
+# Release Notes - Casio G-Shock Smart Sync v42.9.46 — December 22, 2026
+
+## Highlights
+
+### 🏃 ABL-100 Step Counter & History Integration
+* **ABL-100 History Mapping**: Added dedicated history mapping (`HistoryMapper.stepsOnly`) and step session caching for ABL-100 and step-counter watch models, allowing step reads to populate history records and sync with Health Connect / plugins automatically.
+* **Plugin Health & Stability**: Resolved compilation and runtime reference issues for `PluginHealth` and `PluginHealthBoard`, ensuring robust health status tracking in Settings > Plugins.
+
+---
+
 # Release Notes - Casio G-Shock Smart Sync v42.9.38 — December 4, 2026
 
 ## Highlights
