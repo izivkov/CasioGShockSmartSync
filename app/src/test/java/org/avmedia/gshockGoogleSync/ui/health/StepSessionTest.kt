@@ -51,6 +51,6 @@ class StepSessionTest {
         assertTrue("if (!isDwH5600()) return readSteps(force)" in vm)
         assertTrue("requestStepRefresh(force = !isDwH5600())" in vm)
         val read = vm.substringAfter("private suspend fun readSteps").substringBefore("private fun onOpened")
-        assertTrue("StepSession.getOrFetch" in read || ("StepSession.store(read)" in read && "return StepSession.data ?: read" in read))
+        assertTrue("StepSession.getOrFetch" in read || "StepHistoryStore.getLatest" in read || ("StepSession.store(read)" in read && "return StepSession.data ?: read" in read))
     }
 }

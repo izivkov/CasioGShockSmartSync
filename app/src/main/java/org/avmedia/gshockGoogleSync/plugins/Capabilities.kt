@@ -30,7 +30,8 @@ object Capabilities {
         if (m.notifications) add(Capability.NOTIFICATIONS)
         if (m.battery) add(Capability.BATTERY)
         if (m.temperature) add(Capability.TEMPERATURE)
-        if (m.stepCounter) add(Capability.STEPS)
+        // A watch that counts steps keeps a health log of them: Health Connect needs HEALTH_LOG to write steps.
+        if (m.stepCounter) addAll(listOf(Capability.STEPS, Capability.HEALTH_LOG))
         if (m.homeTime) add(Capability.HOME_TIME)
         if (m.worldCities) add(Capability.WORLD_CITIES)
         if (m.timer) add(Capability.TIMER)

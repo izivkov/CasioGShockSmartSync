@@ -255,17 +255,18 @@ class HealthViewModel @Inject constructor(
      */
     private suspend fun readSteps(force: Boolean): StepCounterData {
         if (!force) StepSession.data?.let { return it }
-        return StepSession.getOrFetch {
-            val read = api.getStepCount()
-            if (hasNoStepData(read)) {
-                Timber.w("Health: the step read returned no data")
-                AppLog.failure(LogSource.Health, "The step read returned no data${if (StepSession.data != null) " (showing the last read)" else ""}")
-                return@getOrFetch StepSession.data ?: StepHistoryStore.getLatest(appContext, org.avmedia.gshockGoogleSync.watch.CurrentWatch.key()) ?: read
-            }
-            StepSession.store(read)
-            StepHistoryStore.save(appContext, org.avmedia.gshockGoogleSync.watch.CurrentWatch.key(), read)
-            read
+        val watchKey = org.avmedia.gshockGoogleSync.watch.CurrentWatch.key()
+        val read = api.getStepCount()
+        if (hasNoStepData(read)) {
+            Timber.w("Health: the step read returned no data")
+            AppLog.failure(LogSource.Health, "The step read returned no data${if (StepSession.data != null) " (showing the last read)" else ""}")
+            // Shown on the screen only: a fallback is never kept as a read, nor sent to the plugins.
+            return StepSession.data ?: StepHistoryStore.getLatest(appContext, watchKey) ?: read
         }
+        StepSession.store(read)
+        StepHistoryStore.save(appContext, watchKey, read)
+        pluginHub.onStepDataRead(read)
+        return read
     }
 
     /**
@@ -340,7 +341,6 @@ class HealthViewModel @Inject constructor(
                     }.onFailure {
                         Timber.e(it, "Health: pluginHub.onStepDataRead failed")
                     }
-
                     val profile = withTimeoutOrNull(PROFILE_READ_TIMEOUT) { readExerciseProfile() }
                     if (profile != null) {
                         _state.update { current ->

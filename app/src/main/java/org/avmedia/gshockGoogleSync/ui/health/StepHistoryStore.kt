@@ -44,7 +44,8 @@ internal object StepHistoryStore {
             gson.fromJson<List<DailySteps>>(raw, type) ?: emptyList()
         }.getOrElse { emptyList() }
 
-        val latest = history.maxByOrNull { it.date } ?: return null
+        // Only today's count: an older day must not show as today's.
+        val latest = history.firstOrNull { it.date == LocalDate.now().toString() } ?: return null
         return StepCounterData.unavailable().copy(currentDaySteps = latest.steps)
     }
 }
