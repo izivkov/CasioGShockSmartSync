@@ -1,5 +1,8 @@
 package org.avmedia.gshockGoogleSync.ui.time
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -256,7 +259,9 @@ class TimeViewModel @Inject constructor(
             val batteryLevel = api.getBatteryLevel()
             val temperature = api.getWatchTemperature()
             val watchName = api.getWatchName()
-            val isVoiceCommandSupported = voiceCommandManager.isRecognitionAvailable()
+            val isVoiceCommandSupported = voiceCommandManager.isRecognitionAvailable() &&
+                ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
             val isVoiceVerbose = LocalDataStorage.getVoiceVerbose(appContext)
 
             _state.update {

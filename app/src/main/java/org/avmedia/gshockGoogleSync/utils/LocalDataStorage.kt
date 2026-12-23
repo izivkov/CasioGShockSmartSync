@@ -141,6 +141,14 @@ object LocalDataStorage {
         putBoolean(context, "voiceVerbose", value)
     }
 
+    fun getVoicePermissionDeclined(context: Context): Boolean {
+        return getBoolean(context, "voicePermissionDeclined", false)
+    }
+
+    suspend fun setVoicePermissionDeclined(context: Context, value: Boolean) {
+        putBoolean(context, "voicePermissionDeclined", value)
+    }
+
     fun getFineTimeAdjustment(context: Context): Int {
         return get(context, "fineTimeAdjustment", "0")?.toIntOrNull() ?: 0
     }

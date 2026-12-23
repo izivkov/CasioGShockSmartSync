@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
@@ -14,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -23,11 +25,13 @@ import org.avmedia.gshockGoogleSync.ui.common.AppButton
 import org.avmedia.gshockGoogleSync.ui.common.AppSnackbar
 import java.util.Timer
 import kotlin.concurrent.schedule
+import kotlinx.coroutines.launch
 
 @Composable
 fun CheckPermissions(onPermissionsGranted: @Composable () -> Unit) {
     val context = LocalContext.current
     val activity = context as Activity
+    val scope = rememberCoroutineScope()
 
     fun getRequiredPermissions(): Array<String> {
         return mutableListOf<String>().apply {
@@ -47,39 +51,63 @@ fun CheckPermissions(onPermissionsGranted: @Composable () -> Unit) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 add(Manifest.permission.POST_NOTIFICATIONS)
             }
-            add(Manifest.permission.RECORD_AUDIO)
         }.toTypedArray()
     }
 
-    val initialPermissions = getRequiredPermissions()
+    // The app cannot run without these.
+    val requiredPermissions = getRequiredPermissions()
+    // Only voice commands need this one: a refusal disables them and nothing else.
+    val voicePermission = Manifest.permission.RECORD_AUDIO
+
+    fun isGranted(permission: String) =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     // State to track if permissions are granted
     var permissionsGranted by remember { mutableStateOf(false) }
     var showRationaleDialog by remember { mutableStateOf(false) }
     var permanentlyDenied by remember { mutableStateOf(false) }
 
+    // The microphone is asked for on its own, so a refusal is reported the moment it is given.
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { granted ->
+            if (!granted) {
+                // A Toast, because the app's snackbar is not on screen yet.
+                Toast.makeText(context, R.string.voice_commands_disabled, Toast.LENGTH_LONG).show()
+                scope.launch { LocalDataStorage.setVoicePermissionDeclined(context, true) }
+            }
+            permissionsGranted = true
+        }
+    )
+
+    // Once the required permissions are in place: ask for the microphone if needed, then start the app.
+    fun onRequiredGranted() {
+        // Do not ask again at every start once the user has refused it.
+        if (!isGranted(voicePermission) && !LocalDataStorage.getVoicePermissionDeclined(context)) {
+            voiceLauncher.launch(voicePermission)
+        } else {
+            permissionsGranted = true
+        }
+    }
+
     // Launcher for requesting permissions
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
         onResult = { permissions ->
-            permissionsGranted = permissions.values.all { it }
-            showRationaleDialog = permissions.values.any {
-                !it && activity.shouldShowRequestPermissionRationale(initialPermissions[0])
-            }
-            permanentlyDenied = !permissionsGranted && !showRationaleDialog
+            val granted = requiredPermissions.all(::isGranted)
+            showRationaleDialog = !granted &&
+                activity.shouldShowRequestPermissionRationale(requiredPermissions[0])
+            permanentlyDenied = !granted && !showRationaleDialog
+            if (granted) onRequiredGranted()
         }
     )
 
     // Check permissions before launching the request
     LaunchedEffect(Unit) {
-        val arePermissionsGranted = initialPermissions.all {
-            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-        }
-
-        if (arePermissionsGranted) {
-            permissionsGranted = true
+        if (requiredPermissions.all(::isGranted)) {
+            onRequiredGranted()
         } else {
-            launcher.launch(initialPermissions)
+            launcher.launch(requiredPermissions)
         }
     }
 
@@ -98,7 +126,7 @@ fun CheckPermissions(onPermissionsGranted: @Composable () -> Unit) {
                 AppButton(
                     "Retry",
                     onClick = {
-                        launcher.launch(initialPermissions)
+                        launcher.launch(requiredPermissions)
                     })
             },
             dismissButton = {

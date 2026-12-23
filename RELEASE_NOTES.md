@@ -1,3 +1,17 @@
+# Release Notes - Casio G-Shock Smart Sync v42.9.48 — December 23, 2026
+
+## Highlights
+
+### 🎤 Non-Blocking Voice Permission & Microphone Graceful Fallback
+* **Optional Voice Commands**: Separated the microphone permission (`RECORD_AUDIO`) from mandatory app initialization permissions in `CheckPermissions`. Declining microphone access now gracefully disables voice commands without blocking app startup, accompanied by a status toast and persistent decline tracking (`voicePermissionDeclined`).
+* **Audio Permission State Check**: Updated `TimeViewModel` to verify `RECORD_AUDIO` permission status alongside recognition availability before enabling voice command features.
+
+### ⚡ GShockAPI 2.0.8 & Connection Enhancements
+* **GShockAPI 2.0.8 Upgrade**: Upgraded core `gshockapi` library dependency to `2.0.8` (including local `:api` module integration), improving connection confirmation robustness (`confirmsConnection = true`) and BLE exchange stability.
+* **Notification Forwarding Polish**: Enhanced phone notification forwarder and policy handling (`PhoneNotificationForwarder`, `NotificationMonitorService`).
+
+---
+
 # Release Notes - Casio G-Shock Smart Sync v42.9.46 — December 22, 2026
 
 ## Highlights

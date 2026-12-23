@@ -4,7 +4,7 @@
   <a href="https://f-droid.org/en/packages/org.avmedia.gshockGoogleSync/"><img src="https://img.shields.io/badge/F--Droid-Available-brightgreen" alt="F-Droid"></a>
   <a href="https://play.google.com/store/apps/details?id=org.avmedia.gshockGoogleSync"><img src="https://img.shields.io/badge/Google%20Play-Get%20it%20on-blue?logo=google-play&logoColor=white" alt="Google Play"></a>
   <a href="https://github.com/izivkov/CasioGShockSmartSync"><img src="https://img.shields.io/badge/GitHub-Source-blue" alt="GitHub"></a>
-  <a href="https://github.com/izivkov/CasioGShockSmartSync/releases"><img src="https://img.shields.io/badge/version-42.9.46-blue" alt="Version"></a>
+  <a href="https://github.com/izivkov/CasioGShockSmartSync/releases"><img src="https://img.shields.io/badge/version-42.9.48-blue" alt="Version"></a>
   <a href="#"><img src="https://img.shields.io/badge/Connection-Fast-green" alt="Connection Speed"></a>
 </p>
 
@@ -16,6 +16,8 @@ It offers a faster, privacy-focused, and more powerful alternative to the offici
 
 ## What's New
 
+- **Flexible Voice Permissions**: Microphone permission (`RECORD_AUDIO`) is now optional; declining voice command permission gracefully disables voice features without blocking app startup.
+- **GShockAPI 2.0.8 Upgrade**: Upgraded core `gshockapi` library dependency to `2.0.8` for enhanced connection confirmation and BLE stability.
 - **ABL-100 Step Counter Support**: Added native step counting, history batch mapping, and automatic plugin/Health Connect sync for ABL-100 and step-tracking watch models.
 - **Full H5600 Health Support**: We fully support Health and LifeLog data for relevant H5600 watches, including step counts, heart rate, sleep metrics, blood oxygen, and workout history.
 - **Expanded Plugin Connectivity**: Connect your watch to external services like Home Assistant, Health Connect, and TRMNL using our expanded plugin system.
