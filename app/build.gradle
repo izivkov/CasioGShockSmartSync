@@ -25,8 +25,8 @@ android {
         applicationId = "org.avmedia.gshockGoogleSync"
         minSdk = 26
         targetSdk = 37
-        versionCode = 42947
-        versionName = "42.9.47"
+        versionCode = 42949
+        versionName = "42.9.49"
         buildConfigField "String", "LIBRARY_VERSION", "\"GShockAPI ${libs.versions.gshockapi.get()}\""
         // DW-H5600 health functions: on by default; -Ph5600.health.enabled=false (or h5600.health.enabled=false in gradle.properties)
         // builds without them. The watch still connects and works as before, it just has no health.
