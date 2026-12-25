@@ -1,3 +1,13 @@
+# Release Notes - Casio G-Shock Smart Sync v42.9.50 — December 25, 2026
+
+## Highlights
+
+### ⚡ BLE Usage & Connection Optimizations
+* **GShockAPI 2.1.0 Upgrade**: Upgraded core `gshockapi` dependency to `2.1.0`, optimizing Bluetooth Low Energy (BLE) connection sequences, background device discovery, and companion device pairing (`CompanionDeviceCoordinator`, `BluetoothStateReceiver`).
+* **Background Connection Reliability**: Refined Bluetooth state handling and background reconnection logic in `GShockApplication` and `BluetoothStateReceiver` to reduce battery usage and improve connection speed.
+
+---
+
 # Release Notes - Casio G-Shock Smart Sync v42.9.48 — December 23, 2026
 
 ## Highlights
