@@ -2,12 +2,16 @@ package org.avmedia.gshockGoogleSync
 
 import android.annotation.SuppressLint
 import android.app.Application
+import android.bluetooth.BluetoothAdapter
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.pairing.CompanionDeviceCoordinator
+import org.avmedia.gshockGoogleSync.receivers.BluetoothStateReceiver
 import org.avmedia.gshockGoogleSync.services.DeviceManager
 import org.avmedia.gshockGoogleSync.ui.actions.ActionRunner
 import org.avmedia.gshockGoogleSync.utils.ActivityProvider
@@ -89,6 +93,12 @@ class GShockApplication : Application() {
         // A LifeLog transfer of an earlier connection must not store or release anything in a later one.
         org.avmedia.gshockGoogleSync.session.H5600ConnectionGuard.install(CoroutineScope(Dispatchers.Default), sessionManager)
         ActivityProvider.initialize(this)
+        ContextCompat.registerReceiver(
+            this,
+            BluetoothStateReceiver(),
+            IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
         // The plugins (Home Assistant, ...) start before the session wiring, so they hear the first connection.
         pluginHub.start()
         eventHandler = MainEventHandler(

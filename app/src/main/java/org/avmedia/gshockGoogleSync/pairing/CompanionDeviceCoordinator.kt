@@ -155,6 +155,12 @@ class CompanionDeviceCoordinator @Inject constructor(
         syncAssociations()
     }
 
+    /** Turning Bluetooth off drops the registered scan, so it has to be registered again. */
+    fun onBluetoothOn() {
+        activeScanAddresses = null
+        coordinatorScope.launch { init() }
+    }
+
     suspend fun ensureLocalStorageCleaned() {
         localStorageCleanupMutex.withLock {
             val repositoryAssociations = repository.getAssociations(context)
@@ -224,13 +230,10 @@ class CompanionDeviceCoordinator @Inject constructor(
                 }
             }
         } else {
-            Timber.i("CDM presence observation not available on API ${Build.VERSION.SDK_INT}, relying on fallback scan")
+            Timber.i("CDM presence observation not available on API ${Build.VERSION.SDK_INT}, relying on the PendingIntent scan")
         }
 
         startFallbackScan(activeAddresses.toList())
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            startForegroundScan(activeAddresses)
-        }
     }
 
     @SuppressLint("NewApi")
@@ -278,26 +281,6 @@ class CompanionDeviceCoordinator @Inject constructor(
         )
         repository.startFallbackScan(context, addresses, pendingIntent)
         activeScanAddresses = normalizedAddresses.takeIf { addresses.isNotEmpty() }
-    }
-
-    private fun startForegroundScan(activeAddresses: Set<String>) {
-        if (activeAddresses.isEmpty()) {
-            repository.stopScan()
-            return
-        }
-
-        Timber.i("Starting foreground BLE discovery fallback for API ${Build.VERSION.SDK_INT}")
-        repository.scan(
-            context,
-            filter = { device -> device.address.uppercase() in activeAddresses },
-            onDeviceFound = { device ->
-                val address = device.address.uppercase()
-                if (CompanionDeviceEventGate.recordBleEvent(address, "DeviceAppeared")) {
-                    Timber.i("Foreground scan found paired device: $address")
-                    ProgressEvents.onNext("DeviceAppeared", address)
-                }
-            }
-        )
     }
 
     private companion object {

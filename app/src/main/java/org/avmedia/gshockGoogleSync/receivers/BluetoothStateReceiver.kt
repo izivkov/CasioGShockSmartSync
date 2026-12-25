@@ -8,9 +8,8 @@ import org.avmedia.gshockGoogleSync.GShockApplication
 import timber.log.Timber
 
 /**
- * Listens for Bluetooth becoming available (STATE_ON) and re-triggers the
- * device discovery/connection pipeline. This handles the boot-time race condition
- * where BOOT_COMPLETED fires before the Bluetooth adapter is fully ready.
+ * Registers the device scan again when Bluetooth is turned on.
+ * Registered by [GShockApplication] for the life of the process.
  */
 class BluetoothStateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -18,8 +17,9 @@ class BluetoothStateReceiver : BroadcastReceiver() {
 
         val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
         if (state == BluetoothAdapter.STATE_ON) {
-            Timber.i("BluetoothStateReceiver: BT turned ON — re-initializing device scan")
-            (context.applicationContext as? GShockApplication)?.init()
+            Timber.i("BluetoothStateReceiver: BT turned ON — registering the device scan again")
+            (context.applicationContext as? GShockApplication)
+                ?.companionDeviceCoordinator?.onBluetoothOn()
         }
     }
 }
