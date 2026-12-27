@@ -130,15 +130,25 @@ object PluginWatchData {
  * Each plugin's on/off switch ("toggle.<id>": Home Assistant's switch already had that key), the reason the app turned
  * it off after failures (it stays off until switched on), and whether the person saw what it uses before turning it on.
  */
-class PluginToggles(private val kv: KeyValueStore) {
-    fun isOn(id: String, default: Boolean): Boolean = when (kv.get(key(id))) {
-        "on" -> failedReason(id) == null
-        "off" -> false
-        else -> default && failedReason(id) == null
+class PluginToggles(
+    private val kv: KeyValueStore,
+    private val pluginScratchpadStorage: org.avmedia.gshockGoogleSync.scratchpad.PluginScratchpadStorage? = null
+) {
+    fun isOn(id: String, default: Boolean): Boolean {
+        val scratchpadOn = pluginScratchpadStorage?.isEnabled(id)
+        if (scratchpadOn != null) {
+            return scratchpadOn && failedReason(id) == null
+        }
+        return when (kv.get(key(id))) {
+            "on" -> failedReason(id) == null
+            "off" -> false
+            else -> default && failedReason(id) == null
+        }
     }
 
     fun set(id: String, on: Boolean) {
         kv.put(key(id), if (on) "on" else "off")
+        pluginScratchpadStorage?.setEnabled(id, on)
         if (on) kv.delete(failedKey(id))
     }
 

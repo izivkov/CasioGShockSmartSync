@@ -26,7 +26,8 @@ class ScratchpadManager @Inject constructor(
         "ActionsStorage",
         "TimeSettingsStorage",
         "EventStorage",
-        "ScratchpadSteps"
+        "ScratchpadSteps",
+        "PluginScratchpadStorage"
     )
 
     fun register(client: ScratchpadClient) {

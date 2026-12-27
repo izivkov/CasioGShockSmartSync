@@ -72,11 +72,12 @@ class PluginHub @Inject constructor(
     raw: RawWatchRequest,
     private val access: WatchSettingsAccess,
     private val sessionManager: SessionManager,
+    private val pluginScratchpadStorage: org.avmedia.gshockGoogleSync.scratchpad.PluginScratchpadStorage,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val kv: org.avmedia.gshockGoogleSync.watch.KeyValueStore = AppStores.LocalKeyValueStore(context.applicationContext)
     internal val watchStore = AppStores.watchStore(context)
-    val toggles = PluginToggles(kv)
+    val toggles = PluginToggles(kv, pluginScratchpadStorage)
     val appVersion: String = BuildConfig.VERSION_NAME
 
     val scheduler = CommandScheduler(
@@ -190,6 +191,8 @@ class PluginHub @Inject constructor(
     /** Switches a plugin on or off (Settings, Actions). On again also clears a failure. */
     fun setEnabled(id: String, on: Boolean) {
         if (on) health.clear(id)
+        toggles.set(id, on)
+        scope.launch { runCatching { pluginScratchpadStorage.save() } }
         switchChanges.trySend(id to on)
     }
 
@@ -299,6 +302,18 @@ class PluginHub @Inject constructor(
             PairedWatchList.seen(kv, w.key)
             rePaired(w, name)
             runCatching { watchStore.put(w.key, KEY_CAPS, Capabilities.names(caps)) }
+            runCatching {
+                pluginScratchpadStorage.load()
+                runtime.ids().forEach { id ->
+                    val shouldBeOn = toggles.isOn(id, default = false)
+                    val currentlyOn = runtime.state(id) == PluginState.Active
+                    if (shouldBeOn && !currentlyOn) {
+                        scope.launch { switches.set(id, true) }
+                    } else if (!shouldBeOn && currentlyOn) {
+                        scope.launch { switches.set(id, false) }
+                    }
+                }
+            }
             scheduler.onConnected(w)
             runtime.dispatch(WatchEvent.Connected(w, kind))
         }
@@ -394,7 +409,9 @@ class PluginHub @Inject constructor(
     /** A plugin's [org.avmedia.smartsync.plugin.api.WatchCommand.RefreshValues]: joins a read already asked for, and gives its result. */
     suspend fun refreshValues(): WriteResult {
         val (d, mine) = synchronized(readLock) {
-            pendingRead?.let { it to false } ?: kotlinx.coroutines.CompletableDeferred<WriteResult>().also { pendingRead = it } to true
+            pendingRead?.let { it to false }
+                ?: (kotlinx.coroutines.CompletableDeferred<WriteResult>()
+                    .also { pendingRead = it } to true)
         }
         if (mine) post {
             var r: WriteResult = CommandScheduler.NOT_CONNECTED
