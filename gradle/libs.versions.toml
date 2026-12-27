@@ -4,6 +4,8 @@ agp = "9.3.3"
 kotlin = "2.4.10"
 coreKtx = "1.19.1"
 junit = "4.13.2"
+junitPlatformLauncher = "1.10.2"
+junitVintageEngine = "5.10.2"
 kotlinxCoroutines = "1.11.0"
 mockk = "1.14.13"
 junitVersion = "1.3.0"
@@ -56,6 +58,8 @@ androidx-activity-compose = { group = "androidx.activity", name = "activity-comp
 androidx-material-icons-core = { module = "androidx.compose.material:material-icons-core" }
 androidx-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junitPlatformLauncher" }
+junit-vintage-engine = { group = "org.junit.vintage", name = "junit-vintage-engine", version.ref = "junitVintageEngine" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }

@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "kind": "watch-driver",
+  "id": "gmw",
+  "family": "gmw",
+  "title": "GMW-B5000 family (GMW-B5000, MRG-B5000, GCW-B5000, GW-B5600 and the other GW, GCW_B5000 and DW_B5600 names of the model table)",
+  "code_driver": "org.avmedia.gshockapi.driver.GmwDriver",
+  "about": "Every layout here is the one of the library's code for these models today (StandardProtocol, SettingsIO, TimeAdjustmentIO, AlarmsIO, WatchConditionIO, EventsIO), nothing more. Frame positions count the command code as byte 0. Every setting is written by read, change only its own bits, write, read back; on a frame the old code wrote itself the bytes are the same, bits the old code did not know stay as the watch has them instead of being cleared.",
+  "keeps_connection": false,
+  "models": [
+    { "name": "GMW-B5000", "note": "WatchInfo model GMW." },
+    { "name": "MRG-B5000", "note": "WatchInfo maps this name to model GW, whose values are those of the MRG_B5000 entry." },
+    { "name": "GCW-B5000", "note": "WatchInfo model GCW_B5000." },
+    { "name": "GW-B5600", "note": "WatchInfo maps this name to model GW, as MRG-B5000: the same values and StandardProtocol." },
+    { "name": "GW-B5600#", "note": "WatchInfo maps this name to model GCW_B5000, as GCW-B5000." },
+    { "name": "GW-B5000", "note": "WatchInfo model GW, as GW-B5600." },
+    { "name": "GWR-B1000", "note": "WatchInfo model GW, as GW-B5600." },
+    { "name": "GWG-B1000", "note": "WatchInfo model GW, as GW-B5600." },
+    { "name": "GWR-B3000", "note": "WatchInfo model GW, as GW-B5600." },
+    { "name": "GMW-B5000#", "note": "WatchInfo model GCW_B5000, as GCW-B5000." },
+    { "name": "MRG-B5000#", "note": "WatchInfo model GCW_B5000, as GCW-B5000." },
+    { "name": "TRN-50", "note": "WatchInfo model GCW_B5000, as GCW-B5000." },
+    { "name": "PRJ-BW002", "note": "WatchInfo model GCW_B5000, as GCW-B5000." },
+    { "name": "DW-B5600", "capabilities_remove": ["light.auto_light"],
+      "note": "WatchInfo model DW_B5600: the GMW-B5000 values without auto light (the old code neither reads nor sets 0x13 byte 1 bit 0x04 for it; here that bit stays as the watch has it)." }
+  ],
+  "facts": {
+    "alarm_count": 5,
+    "world_cities": 6,
+    "dst_states": 3,
+    "battery": { "code": "0x28", "byte": 1, "min": 9, "max": 19 },
+    "light_durations": { "short": "2s", "long": "4s" }
+  },
+  "capabilities": [
+    "time.sync", "time.home_time", "time.world_cities", "time.dst", "time.format", "time.date_format", "time.weekday_language",
+    "time.adjustment", "time.adjustment_minutes", "light.auto_light", "light.duration", "power.saving_mode", "sound.button_tone",
+    "sound.hourly_signal", "alarms", "reminders", "battery.level", "watch.temperature", "connection.button"
+  ],
+  "code_only": {
+    "time.sync": "Time, DST and world cities in a fixed order, as today's link time code writes them (time zone rules, the home city from the zone).",
+    "time.home_time": "The home city, read with today's per-link time code.",
+    "time.world_cities": "One world city per key (time.world_cities.0 to .5), read with today's per-link time code.",
+    "time.dst": "The DST state answer per state (time.dst.0, .2, .4), read with today's per-link time code.",
+    "sound.button_tone": "0x13 byte 1 bit 0x02 (set means off) and, in a frame long enough, byte 12 bit 0x04 (set means on): the old encoder writes both.",
+    "reminders": "Titles (0x30 n, 18 ASCII bytes after the title filter) and times (0x31 n, BCD dates, repeat rules): today's reminder code.",
+    "battery.level": "The watch status transfer (00 05 AB 00 00 on 0023, its answer on 0024, then 04 05 AB 00 00): byte 7, 0x10..0x14 = 1..5 bars, kept as 20..100. When it fails: 0x28 byte 1, scaled from 9 to 19 to 0..100 by today's condition code (stuck at 0x0F on a GMW-B5000).",
+    "watch.temperature": "0x28 byte 2 in degrees Celsius, by today's condition code.",
+    "connection.button": "The 0x10 answer of this connection: the button that started it."
+  },
+  "settings": [
+    { "key": "time.format", "type": "choice", "code": "0x13", "byte": 1, "mask": "0x01", "min_length": 6, "values": {"12h": 0, "24h": 1} },
+    { "key": "power.saving_mode", "type": "bool", "code": "0x13", "byte": 1, "mask": "0x10", "invert": true, "min_length": 6,
+      "note": "Set bit means off." },
+    { "key": "light.auto_light", "type": "bool", "code": "0x13", "byte": 1, "mask": "0x04", "invert": true, "min_length": 6,
+      "note": "Set bit means off." },
+    { "key": "light.duration", "type": "choice", "code": "0x13", "byte": 2, "mask": "0x01", "min_length": 6, "values": {"short": 0, "long": 1},
+      "note": "Short is 2 s, long 4 s. The old encoder writes the whole byte (0 or 1); here only bit 0 changes." },
+    { "key": "time.date_format", "type": "choice", "code": "0x13", "byte": 4, "min_length": 6, "values": {"mm_dd": 0, "dd_mm": 1},
+      "note": "The old decoder reads any value but 1 as MM:DD; here another value is unknown and not written over." },
+    { "key": "time.weekday_language", "type": "choice", "code": "0x13", "byte": 5, "min_length": 6, "values": {"english": 0, "spanish": 1, "french": 2, "german": 3, "italian": 4, "russian": 5},
+      "note": "The old decoder reads an unknown value as English; here it is unknown and not written over." },
+    { "key": "time.adjustment", "type": "bool", "code": "0x11", "byte": 12, "mask": "0x80", "invert": true, "min_length": 14,
+      "note": "Set bit means off; bits 0 to 6 stay, as in the old encoder." },
+    { "key": "time.adjustment_minutes", "type": "uint", "code": "0x11", "byte": 13, "min_length": 14, "min": 0, "max": 59,
+      "note": "The old decoder reads a value over 59 as 30; here it is unknown." },
+    { "key": "sound.hourly_signal", "type": "bool", "code": "0x15", "byte": 1, "mask": "0x80", "min_length": 5,
+      "note": "The hourly signal is bit 0x80 of the first alarm (the model has no chime in its settings)." },
+    {
+      "key": "alarms",
+      "type": "records",
+      "record_size": 4,
+      "frames": [
+        { "code": "0x15", "offset": 1, "count": 1 },
+        { "code": "0x16", "offset": 1, "count": 4, "note": "Alarms 2 to 5." }
+      ],
+      "fields": [
+        { "name": "hourly_chime", "type": "bool", "byte": 0, "mask": "0x80" },
+        { "name": "enabled", "type": "bool", "byte": 0, "mask": "0x40" },
+        { "name": "one_time", "type": "bool", "byte": 0, "mask": "0x20" },
+        { "name": "hour", "type": "uint", "byte": 2, "max": 23 },
+        { "name": "minute", "type": "uint", "byte": 3, "max": 59 }
+      ],
+      "fixed": { "1": "0x40" },
+      "note": "As the old writer: one_time only on an alarm that is on, never on the first (the driver's code); the hourly chime bit on any slot that has it."
+    }
+  ]
+}

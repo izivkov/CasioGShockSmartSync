@@ -177,12 +177,12 @@ object WatchSettingRegistry {
         pick("notification_pattern", PATTERNS, NotificationSoundCodec.CODE, NotificationSoundCodec.PATTERN_BYTES,
             { f -> NotificationSoundCodec.parse(f)?.pattern?.let(PATTERNS::getOrNull) },
             { f, v -> NotificationSoundCodec.withPattern(f, PATTERNS.indexOf(v)) }),
-        WatchSetting("notification_language", SettingType.Whole(0..3), NotificationManagerCodec.CODE, NotificationManagerCodec.LANGUAGE_BYTES,
-            { f -> NotificationManagerCodec.parse(f)?.language },
-            { f, v -> NotificationManagerCodec.withLanguage(f, v as Int) }, NotificationManagerCodec::expectedBack),
-        WatchSetting("notification_off_at_night", SettingType.Whole(0..3), NotificationManagerCodec.CODE, NotificationManagerCodec.NIGHT_BYTES,
-            { f -> NotificationManagerCodec.parse(f)?.offAtNight },
-            { f, v -> NotificationManagerCodec.withOffAtNight(f, v as Int) }, NotificationManagerCodec::expectedBack),
+        WatchSetting("notification_language", SettingType.Whole(0..3), NotificationManagerCodec.CODE, NotificationManagerCodec.DIRECTION_BYTES,
+            { f -> NotificationManagerCodec.parse(f)?.direction },
+            { f, v -> NotificationManagerCodec.withTextDirection(f, v as Int) }, NotificationManagerCodec::expectedBack),
+        WatchSetting("notification_off_at_night", SettingType.Whole(0..3), NotificationManagerCodec.CODE, NotificationManagerCodec.QUIET_BYTES,
+            { f -> NotificationManagerCodec.parse(f)?.quiet },
+            { f, v -> NotificationManagerCodec.withQuiet(f, v as Int) }, NotificationManagerCodec::expectedBack),
     ) + ACTIVITY_SETTINGS
 
     private val BY_KEY = ALL.associateBy { it.key }
