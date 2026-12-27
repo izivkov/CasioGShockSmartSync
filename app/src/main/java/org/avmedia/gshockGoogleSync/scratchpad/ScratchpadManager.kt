@@ -2,6 +2,8 @@ package org.avmedia.gshockGoogleSync.scratchpad
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.avmedia.gshockapi.IGShockAPI
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,6 +19,7 @@ class ScratchpadManager @Inject constructor(
     @ApplicationContext private val appContext: Context? = null
 ) {
     private val clients = mutableListOf<ScratchpadClient>()
+    private val lock = Mutex()
 
     /**
      * Literal list of allowed clients in their fixed sequential order.
@@ -41,7 +44,7 @@ class ScratchpadManager @Inject constructor(
         }
     }
 
-    internal suspend fun load() {
+    internal suspend fun load(): Unit = lock.withLock {
         val masterBuffer = api.getScratchpadData()
 
         // The watch's scratchpad is either genuinely reset, or still holds data in the
@@ -51,7 +54,7 @@ class ScratchpadManager @Inject constructor(
         // equivalent to resetting all clients to defaults. The user will simply see
         // default settings and can re-set anything they'd customized before.
         if (api.isScratchpadReset()) {
-            return
+            return@withLock
         }
 
         var currentBitOffset = 0
@@ -66,11 +69,11 @@ class ScratchpadManager @Inject constructor(
         }
     }
 
-    internal suspend fun save() {
+    internal suspend fun save(): Unit = lock.withLock {
         val totalBits = orderedClientClasses.sumOf { className ->
             clients.find { it.javaClass.simpleName == className }?.getBitSize() ?: 0
         }
-        if (totalBits == 0) return
+        if (totalBits == 0) return@withLock
 
         val masterBuffer = ByteArray(ceil(totalBits.toDouble() / 8.0).toInt())
         var currentBitOffset = 0
@@ -85,6 +88,27 @@ class ScratchpadManager @Inject constructor(
         }
         api.setScratchpadData(masterBuffer)
     }
+
+    /** Decodes [client]'s bits only; false (nothing decoded) when the scratchpad was reset. */
+    internal suspend fun read(client: ScratchpadClient): Boolean = lock.withLock {
+        val buffer = api.getScratchpadData()
+        if (api.isScratchpadReset()) return@withLock false
+        client.decode(extractBits(buffer, offsetOf(client), client.getBitSize()))
+        true
+    }
+
+    /** Read-modify-write of [client]'s bits only. [update] runs under the lock, so no load can undo it. */
+    internal suspend fun write(client: ScratchpadClient, update: () -> Unit): Unit = lock.withLock {
+        val buffer = api.getScratchpadData().copyOf()
+        update()
+        insertBits(buffer, offsetOf(client), client.getBitSize(), client.encode())
+        api.setScratchpadData(buffer)
+    }
+
+    private fun offsetOf(client: ScratchpadClient): Int =
+        orderedClientClasses
+            .takeWhile { it != client.javaClass.simpleName }
+            .sumOf { name -> clients.find { it.javaClass.simpleName == name }?.getBitSize() ?: 0 }
 
     private fun extractBits(source: ByteArray, startBit: Int, bitCount: Int): ByteArray {
         val resultSize = ceil(bitCount.toDouble() / 8.0).toInt()

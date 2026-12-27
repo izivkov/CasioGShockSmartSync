@@ -113,7 +113,7 @@ class WatchStorage(
 /** What the host keeps per watch for the plugins, beyond their own stores. Android-free. */
 object PluginWatchData {
     /** The host's own per-watch keys: capabilities at the last connection, the kept values. */
-    val HOST_NAMES = listOf(PluginHub.KEY_CAPS, WatchValuesHost.KEY)
+    val HOST_NAMES = listOf(PluginHub.KEY_CAPS, WatchValuesHost.KEY, PluginSwitchSync.KEY_PENDING)
 
     /** The watches the host saw at a connection (and that were not removed since): the candidates of [RePair]. */
     fun known(kv: KeyValueStore): List<String> = kv.keys().filter { it.startsWith("${PluginHub.KEY_CAPS}@") }.map { it.substringAfter('@') }
@@ -127,29 +127,41 @@ object PluginWatchData {
 }
 
 /**
- * Each plugin's on/off switch ("toggle.<id>": Home Assistant's switch already had that key), the reason the app turned
- * it off after failures (it stays off until switched on), and whether the person saw what it uses before turning it on.
+ * Each plugin's on/off switch, the reason the app turned it off after failures (it stays off until switched on), and
+ * whether the person saw what it uses before turning it on.
+ *
+ * With [perWatch] the switch is kept per watch (its [PluginStorage] for the current watch, null when there is no
+ * watch) and is off until chosen. Without it, one switch for all watches ("toggle.<id>").
  */
 class PluginToggles(
     private val kv: KeyValueStore,
-    private val pluginScratchpadStorage: org.avmedia.gshockGoogleSync.scratchpad.PluginScratchpadStorage? = null
+    private val perWatch: ((id: String) -> PluginStorage?)? = null,
 ) {
-    fun isOn(id: String, default: Boolean): Boolean {
-        val scratchpadOn = pluginScratchpadStorage?.isEnabled(id)
-        if (scratchpadOn != null) {
-            return scratchpadOn && failedReason(id) == null
-        }
-        return when (kv.get(key(id))) {
-            "on" -> failedReason(id) == null
-            "off" -> false
-            else -> default && failedReason(id) == null
-        }
-    }
+    fun isOn(id: String, default: Boolean): Boolean = failedReason(id) == null && (stored(id) ?: default)
+
+    /** What the person chose, whether or not the plugin failed since. */
+    fun chosen(id: String): Boolean = stored(id) == true
 
     fun set(id: String, on: Boolean) {
-        kv.put(key(id), if (on) "on" else "off")
-        pluginScratchpadStorage?.setEnabled(id, on)
+        remember(id, on)
         if (on) kv.delete(failedKey(id))
+    }
+
+    /** Stores a choice read back from the watch: unlike [set], a failure stays. */
+    fun remember(id: String, on: Boolean) {
+        val value = if (on) "on" else "off"
+        val scoped = perWatch
+        if (scoped == null) kv.put(key(id), value) else scoped(id)?.put(KEY_ENABLED, value)
+    }
+
+    private fun stored(id: String): Boolean? {
+        val scoped = perWatch
+        val value = if (scoped == null) kv.get(key(id)) else scoped(id)?.get(KEY_ENABLED)
+        return when (value) {
+            "on" -> true
+            "off" -> false
+            else -> null
+        }
     }
 
     fun markFailed(id: String, reason: String) = kv.put(failedKey(id), reason)
@@ -162,4 +174,8 @@ class PluginToggles(
 
     private fun key(id: String) = "toggle.$id"
     private fun failedKey(id: String) = "plugins.$id.failed"
+
+    private companion object {
+        const val KEY_ENABLED = "host.enabled"
+    }
 }

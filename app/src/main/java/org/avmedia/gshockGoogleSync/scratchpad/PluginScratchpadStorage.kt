@@ -9,10 +9,16 @@ import kotlin.math.ceil
  */
 @Singleton
 class PluginScratchpadStorage @Inject constructor(
-    private val manager: ScratchpadManager
+    private val manager: ScratchpadManager,
+    // Not used, but the bit offset of this client depends on all the clients before it being registered.
+    @Suppress("UNUSED_PARAMETER") alarmNames: AlarmNameStorage,
+    @Suppress("UNUSED_PARAMETER") actions: ActionsStorage,
+    @Suppress("UNUSED_PARAMETER") timeSettings: TimeSettingsStorage,
+    @Suppress("UNUSED_PARAMETER") events: EventStorage,
 ) : ScratchpadClient {
 
-    private val pluginIds = listOf("home_assistant", "health_connect", "trmnl")
+    /** One bit each, in this order: only ever append. */
+    val pluginIds = listOf("home_assistant_mqtt", "health_connect", "trmnl")
     private val pluginStates = BooleanArray(pluginIds.size) { false }
 
     init {
@@ -53,7 +59,7 @@ class PluginScratchpadStorage @Inject constructor(
 
     fun isEnabled(pluginId: String): Boolean {
         val idx = pluginIds.indexOf(pluginId)
-        return if (idx >= 0) pluginStates[idx] else true
+        return idx >= 0 && pluginStates[idx]
     }
 
     fun setEnabled(pluginId: String, enabled: Boolean) {
@@ -63,6 +69,10 @@ class PluginScratchpadStorage @Inject constructor(
         }
     }
 
-    suspend fun save() = manager.save()
-    suspend fun load() = manager.load()
+    /** Reads the connected watch's bits; false when its scratchpad was reset, so it holds no selection. */
+    suspend fun read(): Boolean = manager.read(this)
+
+    /** Writes [choice] to the connected watch, leaving the other clients' bits as they are. */
+    suspend fun write(choice: (String) -> Boolean) =
+        manager.write(this) { pluginIds.forEach { setEnabled(it, choice(it)) } }
 }

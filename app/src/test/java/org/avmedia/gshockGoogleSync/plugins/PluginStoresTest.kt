@@ -45,6 +45,19 @@ class PluginStoresTest {
         assertNull(t.failedReason("p"))
     }
 
+    @Test fun eachWatchHasItsOwnSwitchesAndStartsWithThemOff() {
+        val mem = Mem()
+        val watches = WatchStore(mem)
+        var watch = "gshock-aaaaaaaaaa01"
+        val t = PluginToggles(mem) { id -> WatchStorage(mem, watches, PluginNamespaces.perWatchPrefixOf(id), watch) }
+        mem.m["toggle.trmnl"] = "on" // the old switch for all watches is not used
+        assertFalse(t.isOn("trmnl", default = false))
+        t.set("trmnl", true)
+        assertTrue(t.isOn("trmnl", default = false))
+        watch = "gshock-bbbbbbbbbb02"
+        assertFalse(t.isOn("trmnl", default = false))
+    }
+
     @Test fun homeAssistantReadsItsKeysWhereTheyWere() {
         val mem = Mem()
         mem.m["ha.config"] = "{}"

@@ -77,7 +77,14 @@ class PluginHub @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val kv: org.avmedia.gshockGoogleSync.watch.KeyValueStore = AppStores.LocalKeyValueStore(context.applicationContext)
     internal val watchStore = AppStores.watchStore(context)
-    val toggles = PluginToggles(kv, pluginScratchpadStorage)
+    val toggles = PluginToggles(kv) { id ->
+        currentWatch()?.let { WatchStorage(kv, watchStore, PluginNamespaces.perWatchPrefixOf(id), it.key) }
+    }
+    private val switchSync = PluginSwitchSync(
+        watchStore, toggles, pluginScratchpadStorage,
+        hasScratchpad = { WatchInfo.hasScratchpad },
+        connected = { connectedWatch()?.key },
+    )
     val appVersion: String = BuildConfig.VERSION_NAME
 
     val scheduler = CommandScheduler(
@@ -192,7 +199,12 @@ class PluginHub @Inject constructor(
     fun setEnabled(id: String, on: Boolean) {
         if (on) health.clear(id)
         toggles.set(id, on)
-        scope.launch { runCatching { pluginScratchpadStorage.save() } }
+        currentWatch()?.let { w ->
+            scope.launch {
+                runCatching { switchSync.push(w.key) }
+                    .onFailure { AppLog.failure(LogSource.App, "Plugins: saving the switches to the watch failed", it) }
+            }
+        }
         switchChanges.trySend(id to on)
     }
 
@@ -302,20 +314,17 @@ class PluginHub @Inject constructor(
             PairedWatchList.seen(kv, w.key)
             rePaired(w, name)
             runCatching { watchStore.put(w.key, KEY_CAPS, Capabilities.names(caps)) }
-            runCatching {
-                pluginScratchpadStorage.load()
-                runtime.ids().forEach { id ->
-                    val shouldBeOn = toggles.isOn(id, default = false)
-                    val currentlyOn = runtime.state(id) == PluginState.Active
-                    if (shouldBeOn && !currentlyOn) {
-                        scope.launch { switches.set(id, true) }
-                    } else if (!shouldBeOn && currentlyOn) {
-                        scope.launch { switches.set(id, false) }
-                    }
-                }
-            }
+            ready.await()
+            // This watch's selection: what is off stops before the Connected event, what is on starts after it.
+            runCatching { switchSync.onConnected(w.key) }
+                .onFailure { AppLog.failure(LogSource.App, "Plugins: reading the switches from the watch failed", it) }
+            runCatching { switches.stopUnwanted() }
+                .onFailure { AppLog.failure(LogSource.App, "Plugins: stopping plugins failed", it) }
             scheduler.onConnected(w)
             runtime.dispatch(WatchEvent.Connected(w, kind))
+            runCatching { switches.startWanted() }
+                .onFailure { AppLog.failure(LogSource.App, "Plugins: starting plugins failed", it) }
+            scheduleWake()
         }
     }
 
