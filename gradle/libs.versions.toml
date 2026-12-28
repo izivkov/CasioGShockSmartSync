@@ -51,6 +51,7 @@ exifinterface = "1.4.2"
 transportApi = "5.0.0"
 
 [libraries]
+play-services-location = { group = "com.google.android.gms", name = "play-services-location", version = "21.3.0" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-material-icons-core = { module = "androidx.compose.material:material-icons-core" }

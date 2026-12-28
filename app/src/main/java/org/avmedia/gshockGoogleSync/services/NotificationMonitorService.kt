@@ -35,6 +35,9 @@ class NotificationMonitorService : NotificationListenerService() {
     @Inject
     lateinit var sessionManager: SessionManager
 
+    @Inject
+    lateinit var delivery: org.avmedia.gshockGoogleSync.session.NotificationDelivery
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         isBound = true
@@ -48,23 +51,33 @@ class NotificationMonitorService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        // Forward notifications only while a watch session is Ready. Read from the Session at the
-        // moment of use, so a recreated service instance cannot miss a connection event.
-        if (!sessionManager.isReady) return
+        // Fitness apps show an ongoing "workout" notification: the only sign of a gym session the phone has.
+        if (sbn.notification.category == Notification.CATEGORY_WORKOUT) {
+            org.avmedia.gshockGoogleSync.session.PhoneActivity.workout(sbn.key, sbn.isOngoing)
+        }
         // The connected watch's own choice: all apps (upstream's behaviour), only the chosen ones, or off. One App log
         // line per notification (app, sent or skipped and why); a watch without notifications gets nothing.
         val extras = sbn.notification.extras
         val content = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT)
             .joinToString("\n") { extras.getCharSequence(it)?.toString().orEmpty() }
         val posted = PostedNotification(sbn.packageName, sbn.notification.flags, importanceOf(sbn), sbn.key, content)
-        if (!forwarder(applicationContext).decide(posted, getAppName(sbn.packageName), packageName)) return
+        // Set for an H5600 that has to be connected first; else the notification goes to the ready watch, if any.
+        val target = delivery.targetFor(posted, packageName)
+        if (target == null && !sessionManager.isReady) return
+        val forwarder = forwarder(applicationContext)
+        val targetKey = target?.let { org.avmedia.gshockGoogleSync.watch.WatchKeys.of(it) }
+        if (!forwarder.decide(posted, getAppName(sbn.packageName), packageName, targetKey)) return
 
         processNotification(sbn)
             .onSuccess { notificationInfo ->
                 Timber.i("Notification received: $notificationInfo")
                 createAppNotification(notificationInfo)
                     .let { appNotification ->
-                        ProgressEvents.onNext("AppNotification", appNotification)
+                        if (target == null) {
+                            ProgressEvents.onNext("AppNotification", appNotification)
+                        } else {
+                            delivery.send(sbn.key, target, appNotification) { forwarder.removed(sbn.key) }
+                        }
                     }
             }
             .onFailure { error ->
@@ -74,6 +87,8 @@ class NotificationMonitorService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         forwarder(applicationContext).removed(sbn.key)
+        delivery.removed(sbn.key)
+        org.avmedia.gshockGoogleSync.session.PhoneActivity.workout(sbn.key, false)
     }
 
     private fun importanceOf(sbn: StatusBarNotification): Int = try {

@@ -29,9 +29,10 @@ class PhoneNotificationForwarder(
 
     /** True when [n] from [appName] goes to the watch now. */
     @Synchronized
-    fun decide(n: PostedNotification, appName: String, ownPackage: String): Boolean {
-        val w = watch()
-        if (!supported()) {
+    fun decide(n: PostedNotification, appName: String, ownPackage: String, target: String? = null): Boolean {
+        // [target]: a watch that is not connected yet and is known to show notifications (an H5600).
+        val w = target ?: watch()
+        if (target == null && !supported()) {
             if (toldUnsupported != w) {
                 toldUnsupported = w
                 log("Phone notifications: the connected watch cannot show them, none are sent to it")

@@ -52,6 +52,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.compose.ui)
+    implementation(libs.androidx.activity.compose)
     implementation(libs.compose.runtime)
     implementation(libs.material3)
 

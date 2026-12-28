@@ -23,6 +23,9 @@ class GShockApplication : Application() {
     private lateinit var eventHandler: MainEventHandler
 
     @Inject
+    lateinit var autoWatchFace: org.avmedia.gshockGoogleSync.session.AutoWatchFace
+
+    @Inject
     lateinit var deviceManager: DeviceManager
 
     @Inject
@@ -85,6 +88,7 @@ class GShockApplication : Application() {
             { org.avmedia.gshockGoogleSync.h5600.history.HistoryStore.mergeDay(applicationContext, it) }
         // A build made without the H5600 health functions (-Ph5600.health.enabled=false) sets this off. Before anything asks.
         org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features.healthEnabled = org.avmedia.gshockGoogleSync.BuildConfig.H5600_HEALTH_ENABLED
+        autoWatchFace.start()
         // The history database lives in the H5600 module; it asks the app which watch is current.
         org.avmedia.gshockGoogleSync.h5600.history.HistoryDb.watches = org.avmedia.gshockGoogleSync.watch.AppHistoryWatches
         org.avmedia.gshockGoogleSync.h5600.H5600Logging.log = org.avmedia.gshockGoogleSync.log.AppH5600Log

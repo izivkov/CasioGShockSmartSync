@@ -7,6 +7,9 @@
         android:protectionLevel="signature" />
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Auto watch face: what the person is doing. The second name is for Android 9 and older. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
 
     <!-- Location Permissions -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -121,6 +124,10 @@
                 <action android:name="android.companion.CompanionDeviceService" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".services.ActivityUpdateReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".pairing.BleScanReceiver"

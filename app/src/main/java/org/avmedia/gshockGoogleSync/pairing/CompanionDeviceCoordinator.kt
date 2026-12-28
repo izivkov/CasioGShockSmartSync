@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -83,7 +84,36 @@ class CompanionDeviceCoordinator @Inject constructor(
         coordinatorScope.launch { connectWithRetries(address.uppercase(), background = false) }
     }
 
+    /**
+     * A short attempt to reach [address] to send notifications. False when another attempt is running or the watch does
+     * not answer. The caller marks the [BackgroundConnection] and disconnects.
+     */
+    suspend fun connectForNotification(address: String): Boolean {
+        if (connecting.isNotEmpty() || !connecting.add(address)) return false
+        try {
+            repository.stopScan()
+            val windowEnd = System.currentTimeMillis() + NOTIFICATION_WINDOW_MS
+            while (System.currentTimeMillis() < windowEnd) {
+                try {
+                    repository.waitForConnection(address)
+                    return repository.isConnectedTo(address)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Timber.w("Notification connection refused for $address: ${error.message}")
+                    repository.disconnect()
+                    delay(CONNECTION_RETRY_DELAY_MS)
+                }
+            }
+            return false
+        } finally {
+            connecting.remove(address)
+        }
+    }
+
     private suspend fun connectWithRetries(normalizedAddress: String, background: Boolean) {
+        // A notification delivery holds the one link for a few seconds.
+        org.avmedia.gshockGoogleSync.session.NotificationConnection.active.first { !it }
         if (!connecting.add(normalizedAddress)) {
             Timber.i("Already connecting to $normalizedAddress")
             return
@@ -284,6 +314,7 @@ class CompanionDeviceCoordinator @Inject constructor(
     }
 
     private companion object {
+        const val NOTIFICATION_WINDOW_MS = 30_000L
         const val CONNECTION_RETRY_DELAY_MS = 200L
         const val CONNECTION_WINDOW_MS = 120_000L
     }

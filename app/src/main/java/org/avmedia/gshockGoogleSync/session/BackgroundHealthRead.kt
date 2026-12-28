@@ -42,7 +42,8 @@ class BackgroundHealthRead @Inject constructor(
         // A connection of any watch, at its start and at its end, is activity.
         scope.launch {
             sessionManager.sessionState.map { it.phase }.distinctUntilChanged().collect { phase ->
-                if (phase !is SessionPhase.Disconnected) reader.noteActivity()
+                // A notification delivery is not use of the app: it must not postpone the health reads.
+                if (phase !is SessionPhase.Disconnected && !NotificationConnection.active.value) reader.noteActivity()
             }
         }
     }

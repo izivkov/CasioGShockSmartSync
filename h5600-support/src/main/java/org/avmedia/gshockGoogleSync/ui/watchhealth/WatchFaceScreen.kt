@@ -1,6 +1,13 @@
 package org.avmedia.gshockGoogleSync.ui.watchhealth
 
 import AppText
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,9 +34,19 @@ fun WatchFaceScreen(
     viewModel: WatchFaceViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.ui.collectAsState()
+    val context = LocalContext.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.setAuto()
+    }
     WatchFaceContent(
         ui, onBack, viewModel::refresh, viewModel::setFace,
         onTopRight = viewModel::setTopRight,
+        onAuto = {
+            val needed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) !=
+                PackageManager.PERMISSION_GRANTED
+            if (needed) permission.launch(Manifest.permission.ACTIVITY_RECOGNITION) else viewModel.setAuto()
+        },
     )
 }
 
@@ -40,6 +57,7 @@ fun WatchFaceContent(
     onRefresh: () -> Unit,
     onFace: (Int) -> Unit,
     onTopRight: (Int) -> Unit = {},
+    onAuto: () -> Unit = {},
 ) {
     var facePicker by remember { mutableStateOf(false) }
     var topRightPicker by remember { mutableStateOf(false) }
@@ -49,11 +67,11 @@ fun WatchFaceContent(
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).fillMaxWidth()) {
             ValueRow(
                 title = "Face",
-                value = face?.let { WatchFaceCodec.faceName(it.face) } ?: "-",
+                value = if (ui.auto) "Auto" else face?.let { WatchFaceCodec.faceName(it.face) } ?: "-",
                 enabled = idle,
                 onClick = { facePicker = true },
             )
-            if (face?.face == WatchFaceCodec.CUSTOM_FACE) {
+            if (!ui.auto && face?.face == WatchFaceCodec.CUSTOM_FACE) {
                 ValueRow(
                     title = "Top right shows",
                     value = WatchFaceCodec.itemName(face.items[WatchFaceCodec.TOP_RIGHT_SLOT - 1]),
@@ -75,9 +93,13 @@ fun WatchFaceContent(
         ChoiceDialog(
             title = "Face",
             // Only the faces this model has (DW-H5600 1 to 3, GBX-H5600 1 to 4).
-            options = WatchFaceCodec.faces(ui.faceCount).map { WatchFaceCodec.faceName(it) },
-            selected = face.face - WatchFaceCodec.FACES.first,
-            onPick = { facePicker = false; onFace(it + WatchFaceCodec.FACES.first) },
+            options = WatchFaceCodec.faces(ui.faceCount).map { WatchFaceCodec.faceName(it) } + "Auto",
+            selected = if (ui.auto) WatchFaceCodec.faces(ui.faceCount).count() else face.face - WatchFaceCodec.FACES.first,
+            onPick = {
+                facePicker = false
+                if (it == WatchFaceCodec.faces(ui.faceCount).count()) onAuto()
+                else onFace(it + WatchFaceCodec.FACES.first)
+            },
             onDismiss = { facePicker = false },
         )
     }

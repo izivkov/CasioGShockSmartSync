@@ -121,6 +121,7 @@ android {
 
 dependencies {
     implementation(libs.gshockapi)
+    implementation(libs.play.services.location)
     // implementation project(':api')
 
     implementation(project(':h5600-support'))
