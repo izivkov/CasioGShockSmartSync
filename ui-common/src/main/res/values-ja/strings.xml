@@ -4,4 +4,5 @@
     <string name="ok">OK</string>
     <string name="info">情報</string>
     <string name="auto_face_info">時計の表示が行動に合わせて変わります。スマートフォンが行動を検出し、時計に接続して表示を変更した後、切断します。&lt;br&gt;&lt;br&gt;静止中または乗り物での移動中：時刻のみ&lt;br&gt;ウォーキング：歩数&lt;br&gt;ランニング：今月のランニング距離&lt;br&gt;自転車または有酸素運動：心拍数&lt;br&gt;睡眠中：睡眠評価&lt;br&gt;&lt;br&gt;切り替えには30秒、時刻のみの表示に戻るには3分かかります。睡眠の検出にはさらに時間がかかることがあります。時計は通信範囲内にある必要があります。&lt;br&gt;&lt;br&gt;有酸素運動は、フィットネスアプリのワークアウト通知からのみ検出されます（Android 12以降、通知へのアクセスが有効な場合）。&lt;br&gt;&lt;br&gt;Autoは身体活動の権限を使用し、カスタム表示の右上の項目を置き換えます。別の表示を選ぶとAutoはオフになります。</string>
+    <string name="auto_face_permission_denied">身体活動の権限が許可されていないため、Autoは使用できません。スマートフォンのアプリ設定で許可できます。</string>
 </resources>

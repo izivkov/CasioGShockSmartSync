@@ -59,6 +59,8 @@ class WatchFaceViewModel @Inject constructor(private val access: WatchSettingsAc
 
     fun setAuto() = setAutoOn(true)
 
+    fun disableAuto() = setAutoOn(false)
+
     private fun setAutoOn(on: Boolean) {
         AutoFaceSetting.set(address, on)
         _ui.update { it.copy(auto = on) }

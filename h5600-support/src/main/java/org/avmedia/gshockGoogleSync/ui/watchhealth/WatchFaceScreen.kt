@@ -2,6 +2,7 @@ package org.avmedia.gshockGoogleSync.ui.watchhealth
 
 import AppText
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +29,13 @@ import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
 import org.avmedia.gshockGoogleSync.uicommon.R
+import org.avmedia.gshockapi.ProgressEvents
 import org.avmedia.gshockapi.io.WatchFaceCodec
+
+private fun hasActivityPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) ==
+        PackageManager.PERMISSION_GRANTED
 
 /** Pick the watch face and, on the custom face, what the top-right place shows. */
 @Composable
@@ -37,17 +45,21 @@ fun WatchFaceScreen(
 ) {
     val ui by viewModel.ui.collectAsState()
     val context = LocalContext.current
+    val denied = stringResource(R.string.auto_face_permission_denied)
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) viewModel.setAuto()
+        // What AppSnackbar does; it lives in the app module, which this module cannot see.
+        if (granted) viewModel.setAuto() else ProgressEvents.onNext("SnackbarMessage", denied)
+    }
+    // Taken away in the system settings since: do not keep showing Auto as working.
+    LaunchedEffect(ui.auto) {
+        if (ui.auto && !hasActivityPermission(context)) viewModel.disableAuto()
     }
     WatchFaceContent(
         ui, onBack, viewModel::refresh, viewModel::setFace,
         onTopRight = viewModel::setTopRight,
         onAuto = {
-            val needed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) !=
-                PackageManager.PERMISSION_GRANTED
-            if (needed) permission.launch(Manifest.permission.ACTIVITY_RECOGNITION) else viewModel.setAuto()
+            if (hasActivityPermission(context)) viewModel.setAuto()
+            else permission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
         },
     )
 }
