@@ -1,7 +1,7 @@
 # Notifications on the watch (Home Assistant)
 
 The app's Home Assistant plugin is the MQTT one of
-[smartsync-plugins](https://github.com/ExcuseMi/smartsync-plugins/blob/main/homeassistant/README.md). The old mobile
+[smartsync-plugins](https://github.com/ExcuseMi/smartsync-plugins/blob/main/plugins/homeassistant/README.md). The old mobile
 app integration (`notify.mobile_app_<device_name>`) is gone from the app; delete its device in Home Assistant.
 
 | Send | How |
