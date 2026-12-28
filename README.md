@@ -16,6 +16,7 @@ It offers a faster, privacy-focused, and more powerful alternative to the offici
 
 ## What's New
 
+- **Auto Watch Faces**: Automatically update your watch face and complications based on your physical activity (walking, running, cycling, driving, sleep) using Activity Recognition.
 - **BLE Usage Optimizations & GShockAPI 2.1.0**: Upgraded core `gshockapi` library dependency to `2.1.0` with optimized Bluetooth connection sequences, improved background discovery (`CompanionDeviceCoordinator`, `BluetoothStateReceiver`), and enhanced battery efficiency.
 - **Flexible Voice Permissions**: Microphone permission (`RECORD_AUDIO`) is now optional; declining voice command permission gracefully disables voice features without blocking app startup.
 - **ABL-100 Step Counter Support**: Added native step counting, history batch mapping, and automatic plugin/Health Connect sync for ABL-100 and step-tracking watch models.

@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.uicommon.R
 import org.avmedia.gshockapi.io.WatchFaceCodec
 
 /** Pick the watch face and, on the custom face, what the top-right place shows. */
@@ -101,6 +103,7 @@ fun WatchFaceContent(
                 else onFace(it + WatchFaceCodec.FACES.first)
             },
             onDismiss = { facePicker = false },
+            info = mapOf(WatchFaceCodec.faces(ui.faceCount).count() to stringResource(R.string.auto_face_info)),
         )
     }
     if (topRightPicker && face != null) {

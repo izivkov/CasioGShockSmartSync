@@ -1,5 +1,6 @@
 package org.avmedia.gshockGoogleSync.ui.watchhealth
 
+import org.avmedia.gshockGoogleSync.ui.common.InfoButton
 import AppSwitch
 import AppText
 import AppTextLarge
@@ -111,6 +112,8 @@ fun ChoiceDialog(
     selected: Int,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit,
+    /** By option index: an explanation behind an info button next to that option. */
+    info: Map<Int, String> = emptyMap(),
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -127,6 +130,7 @@ fun ChoiceDialog(
                     ) {
                         RadioButton(selected = index == selected, onClick = { onPick(index) })
                         Text(name)
+                        info[index]?.let { InfoButton(infoText = it, dialogTitle = name) }
                     }
                 }
             }

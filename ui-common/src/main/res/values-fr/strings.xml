@@ -3,4 +3,5 @@
     <string name="cancel">Annuler</string>
     <string name="ok">OK</string>
     <string name="info">Info</string>
+    <string name="auto_face_info">Le cadran suit votre activité. Le téléphone la détecte, se connecte à la montre, change le cadran, puis se déconnecte.&lt;br&gt;&lt;br&gt;Inactif ou dans un véhicule : heure seule&lt;br&gt;Marche : pas&lt;br&gt;Course : distance courue ce mois-ci&lt;br&gt;Vélo ou cardio : fréquence cardiaque&lt;br&gt;Sommeil : évaluation du sommeil&lt;br&gt;&lt;br&gt;Un changement prend 30 secondes, et 3 minutes pour revenir à l\'heure seule. Le sommeil peut être plus long à détecter. La montre doit être à portée.&lt;br&gt;&lt;br&gt;Le cardio n\'est détecté que par la notification d\'entraînement d\'une application de fitness (Android 12 ou version ultérieure, avec l\'accès aux notifications activé).&lt;br&gt;&lt;br&gt;Auto utilise l\'autorisation d\'activité physique et remplace l\'élément en haut à droite de votre cadran personnalisé. Choisir un autre cadran désactive Auto.</string>
 </resources>

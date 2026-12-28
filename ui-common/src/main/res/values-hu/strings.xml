@@ -3,4 +3,5 @@
     <string name="cancel">Mégsem</string>
     <string name="ok">OK</string>
     <string name="info">Infó</string>
+    <string name="auto_face_info">A számlap ahhoz igazodik, amit éppen csinál. A telefon érzékeli a tevékenységet, csatlakozik az órához, lecseréli a számlapot, majd bontja a kapcsolatot.&lt;br&gt;&lt;br&gt;Tétlenség vagy járműben: csak az idő&lt;br&gt;Séta: lépések&lt;br&gt;Futás: az e havi futott táv&lt;br&gt;Kerékpározás vagy kardió: pulzus&lt;br&gt;Alvás: alvásértékelés&lt;br&gt;&lt;br&gt;A váltás 30 másodpercig tart, a csak időt mutató számlapra 3 perc után áll vissza. Az alvás érzékelése tovább tarthat. Az órának hatótávolságon belül kell lennie.&lt;br&gt;&lt;br&gt;A kardiót csak egy fitneszalkalmazás edzésértesítése alapján érzékeli (Android 12 vagy újabb, bekapcsolt értesítés-hozzáféréssel).&lt;br&gt;&lt;br&gt;Az Auto a testmozgás engedélyt használja, és lecseréli az egyéni számlap jobb felső elemét. Másik számlap választása kikapcsolja az Auto módot.</string>
 </resources>

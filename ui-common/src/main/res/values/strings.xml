@@ -4,4 +4,5 @@
     <string name="ok">OK</string>
     <string name="info">Info</string>
     <string name="navigate_up">Navigate up</string>
+    <string name="auto_face_info">The watch face follows what you are doing. The phone detects it, connects to the watch, changes the face and disconnects.&lt;br&gt;&lt;br&gt;Inactive or in a vehicle: time only&lt;br&gt;Walking: steps&lt;br&gt;Running: this month\'s running distance&lt;br&gt;Cycling or cardio: heart rate&lt;br&gt;Sleeping: sleep rating&lt;br&gt;&lt;br&gt;A change takes 30 seconds, and 3 minutes to go back to time only. Sleep can take longer to detect. The watch must be in range.&lt;br&gt;&lt;br&gt;Cardio is detected only from a fitness app\'s workout notification (Android 12 or later, with notification access on).&lt;br&gt;&lt;br&gt;Auto uses the physical activity permission and replaces the top right item of your custom face. Choosing another face turns Auto off.</string>
 </resources>
