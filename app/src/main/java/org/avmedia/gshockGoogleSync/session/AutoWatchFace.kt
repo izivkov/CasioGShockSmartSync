@@ -116,16 +116,24 @@ class AutoWatchFace @Inject constructor(
         val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) ==
             PackageManager.PERMISSION_GRANTED
-        if (!allowed) return
+        if (!allowed) {
+            AppLog.log(LogSource.App, "Auto watch face: no physical activity permission, not listening")
+            return
+        }
 
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
             (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-        val intent = PendingIntent.getBroadcast(context, 0, Intent(context, ActivityUpdateReceiver::class.java), flags)
+        // One PendingIntent each: the request code makes them different.
+        fun receiver(requestCode: Int) = PendingIntent.getBroadcast(
+            context, requestCode, Intent(context, ActivityUpdateReceiver::class.java), flags
+        )
+        val intent = receiver(0)
+        val sleepIntent = receiver(1)
         val client = ActivityRecognition.getClient(context)
 
         if (!on) {
             client.removeActivityTransitionUpdates(intent)
-            client.removeSleepSegmentUpdates(intent)
+            client.removeSleepSegmentUpdates(sleepIntent)
             return
         }
         val transitions = listOf(
@@ -142,7 +150,8 @@ class AutoWatchFace @Inject constructor(
         }
         client.requestActivityTransitionUpdates(ActivityTransitionRequest(transitions), intent)
             .addOnFailureListener { AppLog.failure(LogSource.App, "Activity updates not available", it) }
-        client.requestSleepSegmentUpdates(intent, SleepSegmentRequest(SleepSegmentRequest.CLASSIFY_EVENTS_ONLY))
+        client.requestSleepSegmentUpdates(sleepIntent, SleepSegmentRequest(SleepSegmentRequest.CLASSIFY_EVENTS_ONLY))
+            .addOnSuccessListener { AppLog.log(LogSource.App, "Auto watch face: listening for sleep") }
             .addOnFailureListener { AppLog.failure(LogSource.App, "Sleep updates not available", it) }
     }
 }
