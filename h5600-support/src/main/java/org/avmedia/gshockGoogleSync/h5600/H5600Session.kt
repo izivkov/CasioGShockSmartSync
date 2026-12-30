@@ -1,6 +1,6 @@
 package org.avmedia.gshockGoogleSync.h5600
 
-import CachedIO
+import org.avmedia.gshockapi.io.CachedIO
 import org.avmedia.gshockapi.model.StepCounterData
 
 /**

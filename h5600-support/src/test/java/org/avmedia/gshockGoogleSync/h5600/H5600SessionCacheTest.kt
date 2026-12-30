@@ -1,6 +1,6 @@
 package org.avmedia.gshockGoogleSync.h5600
 
-import CachedIO
+import org.avmedia.gshockapi.io.CachedIO
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -8,7 +8,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.avmedia.gshockapi.model.StepCounterData
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
