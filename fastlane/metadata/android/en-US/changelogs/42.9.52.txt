@@ -1,1 +1,3 @@
-New release 42.9.52
+GShockAPI 2.1.1 Upgrade: Upgraded core `gshockapi` dependency to `2.1.1`.
+Connection & Session Reliability: Improved connection retry handling and session abandonment on failed connection attempts (`CompanionDeviceCoordinator`, `SessionManager`).
+Auto Watch Faces: Automatically update watch faces and complications based on physical activity recognition.

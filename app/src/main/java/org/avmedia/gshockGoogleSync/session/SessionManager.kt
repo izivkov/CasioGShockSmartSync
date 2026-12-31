@@ -188,6 +188,17 @@ class SessionManager @Inject constructor(
         onDisconnected(reason = reason, isError = true)
     }
 
+    /**
+     * A connection attempt failed. The library reports no event for an attempt the app let go, so the session it opened
+     * would stay [SessionPhase.Connecting] for ever, blocking everything that waits for no active session.
+     * Unlike [onDisconnected] this leaves the watch's connection switch alone.
+     */
+    fun abandonAttempt(reason: String) {
+        synchronized(lock) {
+            activeSession?.takeIf { it.state.value.phase is SessionPhase.Connecting }?.close(reason)
+        }
+    }
+
     /** The watch asked the app to run its actions ("RunActions"). Ignored without an active session. */
     fun onRunActionsRequested() {
         activeSession?.beginRunActions()

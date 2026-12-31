@@ -29,7 +29,8 @@ import javax.inject.Singleton
 class CompanionDeviceCoordinator @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val repository: GShockRepository,
-    private val backgroundHealthRead: org.avmedia.gshockGoogleSync.session.BackgroundHealthRead
+    private val backgroundHealthRead: org.avmedia.gshockGoogleSync.session.BackgroundHealthRead,
+    private val sessionManager: org.avmedia.gshockGoogleSync.session.SessionManager
 ) {
     private val coordinatorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var activeScanAddresses: Set<String>? = null
@@ -102,6 +103,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                 } catch (error: Exception) {
                     Timber.w("Notification connection refused for $address: ${error.message}")
                     repository.disconnect()
+                    abandonSession()
                     delay(CONNECTION_RETRY_DELAY_MS)
                 }
             }
@@ -109,6 +111,11 @@ class CompanionDeviceCoordinator @Inject constructor(
         } finally {
             connecting.remove(address)
         }
+    }
+
+    /** Only when no other watch is being connected: the session could be that one's. */
+    private fun abandonSession() {
+        if (connecting.size <= 1) sessionManager.abandonAttempt("Watch not reachable")
     }
 
     private suspend fun connectWithRetries(normalizedAddress: String, background: Boolean) {
@@ -173,6 +180,7 @@ class CompanionDeviceCoordinator @Inject constructor(
             } catch (error: Exception) {
                 Timber.w("Attempt $attempt refused for $normalizedAddress: ${error.message}")
                 repository.disconnect()
+                abandonSession()
                 delay(CONNECTION_RETRY_DELAY_MS)
             }
         }
