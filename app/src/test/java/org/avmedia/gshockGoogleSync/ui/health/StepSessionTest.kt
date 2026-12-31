@@ -1,6 +1,6 @@
 package org.avmedia.gshockGoogleSync.ui.health
 
-import CachedIO
+import org.avmedia.gshockapi.io.CachedIO
 import java.io.File
 import org.avmedia.gshockapi.model.StepCounterData
 import org.junit.After

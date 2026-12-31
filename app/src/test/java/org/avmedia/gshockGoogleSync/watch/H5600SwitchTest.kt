@@ -1,6 +1,6 @@
 package org.avmedia.gshockGoogleSync.watch
 
-import CachedIO
+import org.avmedia.gshockapi.io.CachedIO
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
