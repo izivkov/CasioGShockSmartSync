@@ -3,6 +3,7 @@
     <string name="cancel">取消</string>
     <string name="ok">确认</string>
     <string name="info">信息</string>
+    <string name="navigate_up">向上导航</string>
     <string name="auto_face_info">表盘会随您的活动而变化。手机检测到活动后，会连接手表、更换表盘，然后断开连接。&lt;br&gt;&lt;br&gt;静止或乘车：仅显示时间&lt;br&gt;步行：步数&lt;br&gt;跑步：本月跑步距离&lt;br&gt;骑行或有氧运动：心率&lt;br&gt;睡眠：睡眠评价&lt;br&gt;&lt;br&gt;切换需要 30 秒，恢复为仅显示时间需要 3 分钟。睡眠检测可能需要更长时间。手表必须在连接范围内。&lt;br&gt;&lt;br&gt;有氧运动只能通过健身应用的锻炼通知来检测（需要 Android 12 或更高版本，并开启通知使用权）。&lt;br&gt;&lt;br&gt;Auto 会使用身体活动权限，并替换自定义表盘的右上角项目。选择其他表盘会关闭 Auto。</string>
     <string name="auto_face_permission_denied">未授予身体活动权限，因此无法使用 Auto。您可以在手机的应用设置中授予该权限。</string>
 </resources>

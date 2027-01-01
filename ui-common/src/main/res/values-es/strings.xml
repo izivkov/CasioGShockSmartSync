@@ -3,6 +3,7 @@
     <string name="cancel">Cancelar</string>
     <string name="ok">Aceptar</string>
     <string name="info">Información</string>
+    <string name="navigate_up">Navegar hacia arriba</string>
     <string name="auto_face_info">La esfera del reloj se adapta a lo que estás haciendo. El teléfono lo detecta, se conecta al reloj, cambia la esfera y se desconecta.&lt;br&gt;&lt;br&gt;Sin actividad o en un vehículo: solo la hora&lt;br&gt;Caminando: pasos&lt;br&gt;Corriendo: distancia corrida este mes&lt;br&gt;En bicicleta o haciendo cardio: frecuencia cardíaca&lt;br&gt;Durmiendo: valoración del sueño&lt;br&gt;&lt;br&gt;Un cambio tarda 30 segundos, y 3 minutos para volver a solo la hora. El sueño puede tardar más en detectarse. El reloj debe estar dentro del alcance.&lt;br&gt;&lt;br&gt;El cardio solo se detecta mediante la notificación de entrenamiento de una aplicación de fitness (Android 12 o posterior, con el acceso a las notificaciones activado).&lt;br&gt;&lt;br&gt;Auto usa el permiso de actividad física y reemplaza el elemento superior derecho de tu esfera personalizada. Al elegir otra esfera, Auto se desactiva.</string>
     <string name="auto_face_permission_denied">No se ha concedido el permiso de actividad física, así que Auto no está disponible. Puedes permitirlo en los ajustes de la aplicación en el teléfono.</string>
 </resources>

@@ -3,6 +3,7 @@
     <string name="cancel">Cancel·lar</string>
     <string name="ok">D\'acord</string>
     <string name="info">Info</string>
+    <string name="navigate_up">Navega amunt</string>
     <string name="auto_face_info">L\'esfera del rellotge s\'adapta al que feu. El telèfon ho detecta, es connecta al rellotge, canvia l\'esfera i es desconnecta.&lt;br&gt;&lt;br&gt;Sense activitat o en un vehicle: només l\'hora&lt;br&gt;Caminant: passos&lt;br&gt;Corrent: distància correguda aquest mes&lt;br&gt;En bicicleta o fent cardio: freqüència cardíaca&lt;br&gt;Dormint: valoració del son&lt;br&gt;&lt;br&gt;Un canvi triga 30 segons, i 3 minuts per tornar a només l\'hora. El son pot trigar més a detectar-se. El rellotge ha de ser a l\'abast.&lt;br&gt;&lt;br&gt;El cardio només es detecta per la notificació d\'entrenament d\'una aplicació de fitnes (Android 12 o posterior, amb l\'accés a les notificacions activat).&lt;br&gt;&lt;br&gt;Auto fa servir el permís d\'activitat física i substitueix l\'element superior dret de l\'esfera personalitzada. Si trieu una altra esfera, Auto es desactiva.</string>
     <string name="auto_face_permission_denied">No s\'ha concedit el permís d\'activitat física, així que Auto no està disponible. Podeu permetre\'l a la configuració de l\'aplicació del telèfon.</string>
 </resources>
